@@ -13,8 +13,9 @@ struct NotDotCallifiedException <: Exception
     type
 end
 
+# lazy probably not useful here
 function Base.showerror(io::IO, e::NotDotCallifiedException)
-    print(io, "Type $(e.type) is not DotCallified.")
+    print(io, lazy"Type $(e.type) is not DotCallified.")
 end
 
 struct AlreadyDotCallifiedException <: Exception
@@ -22,7 +23,7 @@ struct AlreadyDotCallifiedException <: Exception
 end
 
 function Base.showerror(io::IO, e::AlreadyDotCallifiedException)
-    print(io, "Type $(e.type) is already DotCallified. This can only be done once.")
+    print(io, lazy"Type $(e.type) is already DotCallified. This can only be done once.")
 end
 
 # TODO: reorganize so we don't have to do this.
@@ -32,11 +33,11 @@ function _unesc(expr::Expr)
     throw(ArgumentError("Non-user error: Expression is not escaped"))
 end
 
-issym(ex) = isa(ex, Symbol)
-istup(ex) = ishead(ex, :tuple)
-isexpr(ex) = isa(ex, Expr)
-ishead(ex, _head) = (isexpr(ex) && ex.head === _head)
-isassign(ex) = ishead(ex, :(=))
+is_symbol(ex) = isa(ex, Symbol)
+is_head(ex, _head) = (is_expr(ex) && ex.head === _head)
+is_tuple(ex) = is_head(ex, :tuple)
+is_expr(ex) = isa(ex, Expr)
+is_assignment(ex) = is_head(ex, :(=))
 
 function _dotcallify(Type_to_dotcallify; functup=:(()), callmethod=nothing, _getproperty=:getfield)
     nType_to_dotcallify = esc(Type_to_dotcallify)
@@ -46,7 +47,7 @@ function _dotcallify(Type_to_dotcallify; functup=:(()), callmethod=nothing, _get
         if isa(ex, Symbol)
             push!(named_tup_pairs, ((esc(ex)), (esc(ex))))
             push!(_unesc_named_tup_pairs, (ex, ex))
-        elseif ishead(ex, :(=))
+        elseif is_head(ex, :(=))
             a = ex.args
             push!(named_tup_pairs, ((esc(a[1])), (esc(a[2]))))
             push!(_unesc_named_tup_pairs, (a[1], a[2]))
@@ -254,18 +255,18 @@ function _prep_dotcallify(Type_to_dotcallify, args...)
     argd[:functup] = :(())
     argd[:callmethod] = nothing
     argd[:getproperty] = :getfield
-    validkeys = collect(keys(argd))
+#    validkeys = collect(keys(argd))
     for arg in args
-        if istup(arg)
+        if is_tuple(arg)
             argd[:functup] = arg
-        elseif isassign(arg)
+        elseif is_assignment(arg)
             length(arg.args) == 2 || throw(DotCallSyntaxException("@dotcallify: Bad assignment"))
             (sym, rhs) = (arg.args...,)
-            issym(sym) || throw(DotCallSyntaxException("@dotcallify: LHS is not a symbol"))
-            haskey(argd, sym) || throw(DotCallSyntaxException("@dotcallify: Invalid keyword $sym"))
+            is_symbol(sym) || throw(DotCallSyntaxException("@dotcallify: LHS is not a symbol"))
+            haskey(argd, sym) || throw(DotCallSyntaxException(lazy"@dotcallify: Invalid keyword $sym"))
             argd[sym] = rhs
         else
-            throw(DotCallSyntaxException("@dotcallify: Invalid argument $arg"))
+            throw(DotCallSyntaxException(lazy"@dotcallify: Invalid argument $arg"))
         end
     end
     return _dotcallify(Type_to_dotcallify; functup=argd[:functup], callmethod=argd[:callmethod], _getproperty=argd[:getproperty])
@@ -344,13 +345,6 @@ function dotcallified_properties(::Type{T}) where T
     return T.__dotcall_list__
 end
 
-# Make the user call on the type, not the instance.
-# TODO: Note, this error message may be wrong. MyA and MyA{Int} are different
-# function dotcallified_properties(a)
-#     is_dotcallified(a) || throw(NotDotCallifiedException(typeof(a)))
-#     return a.__dotcall_list__
-# end
-
 """
     whichmodule(::Type{T}) -> Module
 
@@ -362,11 +356,5 @@ function whichmodule(::Type{T}) where T
     is_dotcallified(T) || throw(NotDotCallifiedException(T))
     return T.__module__
 end
-
-# Note, this error message may be wrong. MyA and MyA{Int} are different
-# function whichmodule(a)
-#     is_dotcallified(a) || throw(NotDotCallifiedException(typeof(a)))
-#     return a.__module__
-# end
 
 end # module DotCall
