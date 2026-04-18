@@ -284,7 +284,7 @@ function add_dotcalls(::Type{DottedT}, dotcalllist) where DottedT
     is_dotcallified(DottedT) || throw(NotDotCallifiedException(DottedT))
     toadd = filter(x -> !in(first(x), keys(DottedT.__dotcall_list__)),
                    [isa(y, Symbol) ? (y, y) : (y.args...,) for y in dotcalllist])
-    isempty(toadd) && return ()
+    isempty(toadd) && return Tuple{Symbol, Symbol}[]
     expr = (DottedT.__dotcall_list__expr..., toadd...)
     expreq = ((:($(x[1])=$(x[2])) for x in expr)...,)
     callmethod = DottedT.__dotcall_callmethod__
