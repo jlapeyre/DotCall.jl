@@ -77,14 +77,25 @@ function _dotcallify(Type_to_dotcallify; functup=:(()), callmethod=nothing, _get
     # less optimization since the required function is not known at compile time.
     if _getproperty === :getfield
         # getfieldcode = :($(esc(_getproperty))(a, f)) # call getfield, or a  user-supplied function
+
+        # getfieldcode = :(begin
+        #     if parentmodule($nType_to_dotcallify) === private_properties.__module__ && hasfield($nType_to_dotcallify, f)
+        #             return getfield(a, f)
+        #     elseif haskey(DYNAMIC_PROPERTIES, f)
+        #         return addfunc(DYNAMIC_PROPERTIES[f])
+        #     else
+        #         throw(FieldError(typeof(a), f))
+        #     end
+        # end)
         getfieldcode = :(begin
                              if hasfield($nType_to_dotcallify, f)
                                  return getfield(a, f)
                              elseif haskey(DYNAMIC_PROPERTIES, f)
                                  return addfunc(DYNAMIC_PROPERTIES[f])
                              else
-                                 ts = string($nType_to_dotcallify)
-                                 error("$ts has no property or key \"$f\"")
+                                 throw(FieldError(typeof(a), f))
+        #                          ts = string($nType_to_dotcallify)
+        #                          error("$ts has no property or key \"$f\"")
                              end
                          end)
     else
@@ -111,10 +122,17 @@ function _dotcallify(Type_to_dotcallify; functup=:(()), callmethod=nothing, _get
                 f in keys(private_properties) && return getfield(private_properties, f)
                 return getfield(t, f)
             end;
+
             function Base.propertynames(a::$nType_to_dotcallify, private::Bool=false)
-                pnames = (fieldnames($nType_to_dotcallify)..., keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...)
+                fields = parentmodule($nType_to_dotcallify) === private_properties.__module__ ? fieldnames($nType_to_dotcallify) : ()
+                pnames = (fields..., keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...)
                 return private ? (pnames..., keys(private_properties)...) : pnames
             end;
+
+            # function Base.propertynames(a::$nType_to_dotcallify, private::Bool=false)
+            #     pnames = (fieldnames($nType_to_dotcallify)..., keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...)
+            #     return private ? (pnames..., keys(private_properties)...) : pnames
+            # end;
             # function Base.propertynames(a::$nType_to_dotcallify, private::Bool=false)
             #     pnames = (fieldnames($nType_to_dotcallify)..., keys(FuncMap)...)
             #     if private
@@ -289,6 +307,8 @@ Tuple{Symbol,Symbol}[]
 """
 function add_dotcalls(::Type{DottedT}, dotcalllist) where DottedT
     is_dotcallified(DottedT) || throw(NotDotCallifiedException(DottedT))
+
+
     toadd = filter(x -> !in(first(x), keys(DottedT.__dotcall_list__)),
                    [isa(y, Symbol) ? (y, y) : (y.args...,) for y in dotcalllist])
     isempty(toadd) && return Tuple{Symbol, Symbol}[]
@@ -297,6 +317,15 @@ function add_dotcalls(::Type{DottedT}, dotcalllist) where DottedT
     callmethod = DottedT.__dotcall_callmethod__
     _getproperty = DottedT.__dotcall_getproperty__
     _dotcalllist = Expr(:tuple, expreq...)
+
+    # Delete methods just to supress the warning about them being overwritten in the `Core.eval(...` lines
+    hasmethod(Base.getproperty, (DottedT, Symbol)) && Base.delete_method(which(Base.getproperty, (DottedT, Symbol)))
+    hasmethod(Base.getproperty, (Type{DottedT}, Symbol)) && Base.delete_method(which(Base.getproperty, (Type{DottedT}, Symbol)))
+    hasmethod(Base.propertynames, (DottedT,)) && Base.delete_method(which(Base.propertynames, (DottedT,)))
+    hasmethod(Base.propertynames, (DottedT, Bool)) && Base.delete_method(which(Base.propertynames, (DottedT, Bool)))
+    hasmethod(Base.propertynames, (Type{DottedT},)) && Base.delete_method(which(Base.propertynames, (Type{DottedT},)))
+    hasmethod(Base.propertynames, (Type{DottedT}, Bool)) && Base.delete_method(which(Base.propertynames, (Type{DottedT}, Bool)))
+    hasmethod(DotCall.__add_dynamic, (Type{DottedT}, Symbol, Any)) && Base.delete_method(which(DotCall.__add_dynamic, (Type{DottedT}, Symbol, Any)))
 
     Core.eval(DottedT.__module__, :(using DotCall: @_add_dotcalls))
     Core.eval(DottedT.__module__,
