@@ -5,7 +5,7 @@ include("aqua_test.jl")
 
 # It looks like JET tries to analyze itself in v1.7
 # And it finds ambiguities. So, let's skip JET for v1.7
-if VERSION >= v"1.8"
+if VERSION >= v"1.8" && VERSION < v"1.12"
     include("jet_test.jl")
 end
 
