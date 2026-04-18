@@ -1,8 +1,6 @@
 using DotCall
 using Test
 
-include("aqua_test.jl")
-
 # It looks like JET tries to analyze itself in v1.7
 # And it finds ambiguities. So, let's skip JET for v1.7
 if VERSION >= v"1.8" && VERSION < v"1.12"
@@ -18,10 +16,12 @@ try
     end
 
     using MyAs: MyA, MyAs
+    include("bench_tests.jl")
     include("basic_tests.jl")
-    # include("bench_tests.jl")
 
 finally
     empty!(LOAD_PATH)
     copy!(LOAD_PATH, oldLOAD_PATH)
 end
+
+include("aqua_test.jl")

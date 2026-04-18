@@ -138,32 +138,31 @@ function _dotcallify(Type_to_dotcallify; functup=:(()), callmethod=nothing, _get
 end
 
 """
-    @dotcallify(Type_to_dotcallify, (f1, f2, fa = Mod.f2...), callmethod=nothing, getproperty=getfield)
+    @dotcallify(T, (f1, f2, alias = othermod.f); callmethod=nothing, getproperty=getfield)
 
-Allow functions of the form `f1(s::Type_to_dotcallify, args...)` to also be called with `s.f1(args...)` with no performance penalty.
+Enable zero-overhead `obj.f(args...)` calls for a set of functions on instances of `T`
 
-`callmethod` and `getproperty` are keyword arguments.
+
+E.g., `obj.f(args...)` dispatches to `f(obj, args...)`.
+
+- Functions: each entry is `:name` or `:(name = func)`. `name` becomes the property.
+  If `func` is not callable, it is returned as a value (not called). E.g. `@dotcallify MyStruct (y=3,)`.
+  Callable objects meant to be called must be wrapped in a function.
+- Keywords:
+  - `callmethod`: if given, `obj.f(args...)` becomes `callmethod(obj, f, args...)`.
+  - `getproperty`: handler used to resolve non-dotcall properties (default uses `getfield`
+    with an extra lookup for dynamically added properties).
+- Notes: Must be called after defining `T`; functions can be defined later.
+  Writes `Base.getproperty`/`Base.propertynames` methods specialized on `T`.
+  May be called only once per `T`.
 
 If an element of the `Tuple` is an assignment `sym = func`, then `sym` is the property
 that will call `func`. `sym` must be a simple identifier (a symbol). `func` is not
 required to be a symbol. For example `myf = Base._unexportedf`.
 
-If `callmethod` is supplied, then `s.f1(args...)` is translated to `callmethod(s, f1,
-args...)` instead of `f1(s, args...)`.
-
-`@dotcallify` works by writing methods (or clobbering methods) for the functions
-`Base.getproperty` and `Base.propertnames`.
-
-`getproperty` must be a function. If supplied, then it is called, rather than `getfield`, when looking up a
+`getproperty` must be a function. If given, it is called rather than `getfield`, when looking up a
 property that is not on the list of functions. This can be useful if you want further
-specialzed behavior of `getproperty`.
-
-`@dotcallify` must by called after the definition of `Type_to_dotcallify`, but may
-be called before the functions are defined.
-
-If an entry is not function, then it is returned, rather than called.  For example
-`@dotcallify MyStruct (y=3,)`. Callable objects meant to be called must be wrapped in a
-function.
+specialized behavior of `getproperty`.
 
 # Examples:
 
@@ -201,7 +200,7 @@ julia> DotCall.dotcallified_properties(a)
 ```julia
 @dotcallify(Type_to_dotcallify, (f1, f2, ...))
 
-@dotcallify(Type_to_dotcallify, (f1, f2, ...) callmethod=nothing, getproperty=getfield)
+@dotcallify(Type_to_dotcallify, (f1, f2, ...); callmethod=nothing, getproperty=getfield)
 ```
 """
 macro dotcallify(Type_to_dotcallify, args...)
@@ -212,9 +211,9 @@ macro dotcallify(Type_to_dotcallify, args...)
 end
 
 """
-    is_dotcallified(::Type{T})
+    is_dotcallified(::Type{T}) -> Bool
 
-Return `true` if the `@dotcallify` macro has been called on `T`.
+Return `true` if `@dotcallify` has been applied to `T`.
 """
 is_dotcallified(::Type{T}) where T = :__dotcall_list__ in propertynames(T, true)
 
@@ -252,20 +251,24 @@ end
 
 
 """
-    add_dotcalls(::Type{DottedT}, dotcalllist)
+    add_dotcalls(::Type{T}, dotcalllist) -> Vector{Tuple{Symbol,Symbol}}
 
-Add the properties in `dotcalllist` to the list of properties that can be dot-called for
-a type `DottedT` that has already been DotCall-ified.
+Add more dot-callable properties to a type `T` that was already dotcallified.
 
-Only properties that are not already DotCall-ified for `DottedT` are added. Previous
-added properties will not be updated.
+`dotcalllist` is an iterable of `Symbol` or pairs `:(name = func)`.
+Existing entries are left unchanged.
+Returns the pairs that were actually added (in `(name, funcname)` form).
+"""
 
-Since `add_dotcalls` is a function, in contrast to `@dotcallify`,
-`dotcalllist` can be a literal container
-(for example `Tuple` or `Vector`) or a variable name bound to a container.
 
-Returns a `Vector` of two-tuples (`Tuple`) of the properties that were added,
-that is, not already on the list.
+"""
+    add_dotcalls(::Type{T}, dotcalllist) -> Vector{Tuple{Symbol,Symbol}}
+
+Add more dot-callable properties to a type `T` that was already dotcallified.
+
+`dotcalllist` is an iterable of `Symbol` or pairs `:(name = func)`.
+Existing entries are left unchanged.
+Returns the pairs that were actually added (in `(name, funcname)` form).
 
 # Examples
 ```julia-repl
@@ -277,7 +280,7 @@ julia> add_dotcalls(MyA, (:x, :sx, :cf))
  (:cf, :cf)
 
 julia> add_dotcalls(MyA, (:x, :sx, :cf))
-()
+Tuple{Symbol,Symbol}[]
 ```
 """
 function add_dotcalls(::Type{DottedT}, dotcalllist) where DottedT
@@ -298,11 +301,10 @@ function add_dotcalls(::Type{DottedT}, dotcalllist) where DottedT
 end
 
 """
-    dotcallified_properties(::Type{T}) where T
+    dotcallified_properties(::Type{T}) -> NamedTuple
 
-Return a `NamedTuple` of DotCall-ified properties for type `T`.
-The keys are properties, and the values are the functions or data
-associated with the properties.
+Return the `NamedTuple` mapping property names to the functions or values
+registered by `@dotcallify` (including any added via `add_dotcalls`).
 """
 function dotcallified_properties(::Type{T}) where T
     is_dotcallified(T) || throw(NotDotCallifiedException(T))
@@ -317,12 +319,11 @@ end
 # end
 
 """
-    whichmodule(::Type{T}) where T
+    whichmodule(::Type{T}) -> Module
 
-Return the module in which `T` was DotCall-ified.
+Return the module in which `@dotcallify` was invoked for `T`.
 
-NOTE: this uses information stored by DotCall. Might be the same as
-info retrievable through Julia.
+This is stored by DotCall and may differ from where `T` itself was defined.
 """
 function whichmodule(::Type{T}) where T
     is_dotcallified(T) || throw(NotDotCallifiedException(T))

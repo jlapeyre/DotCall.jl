@@ -2,7 +2,7 @@ module MyCs
 
 using DotCall: @dotcallify
 
-export MyC, x, s
+export MyC, f
 
 struct MyC{T}
     data::T

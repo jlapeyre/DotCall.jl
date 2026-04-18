@@ -1,3 +1,9 @@
+@testset "namespace collisions" begin
+    MyAs.eval(:(struct Z end))
+#    MyAs.eval(:(DotCall.@dotcallify Z ()))
+#    @test_throws UndefVarError MyAs.eval(:(DotCall.@dotcallify Z ()))
+end
+
 @testset "DotCall.jl" begin
     y = MyA(3)
     @test y.sx(4) == 7
@@ -8,7 +14,28 @@
 #    @test_throws KeyError y.cf  # if we look up in dynamic dict
     result = add_dotcalls(MyA, (:x, :sx, :cf))
     @test result == [(:cf, :cf)]
+    result2 = add_dotcalls(MyA, (:x, :sx, :cf))
+    @test isempty(result2)
+    @test eltype(result2) <: Tuple{Symbol, Symbol}
     @test y.cf() == 1
+
+    t = MyA(1)
+    @test_throws ErrorException t.not_a_property
+    @test_broken begin
+        e = try
+            t.not_a_property
+            nothing
+        catch ex
+            ex
+        end
+        e isa ArgumentError
+    end
+#    @test_broken let e = try t.not_a_property; nothing; catch ex; ex; end; e isa ArgumentError; end
+
+    DotCall.__add_dynamic(MyA, :dyn, a -> 99)
+    y = MyA(0)
+    @test y.dyn() == 99
+    @test_broken :dyn in propertynames(y)
 
     using MyBs: MyB, addto!, MyBs
     z = MyB(3)
@@ -21,6 +48,13 @@
     @test w.f(3) == 13
     @test w.f(3) == MyCs.f(w, 3)
     @test w.data == 10
+
+    Main.eval(:(module ShadowFieldMod; using DotCall: @dotcallify; struct S; f::Int; end; g(s) = 99; @dotcallify S (f = g,); end))
+    using .ShadowFieldMod
+    s = ShadowFieldMod.S(10)
+    @test s.f() == 99
+    @test_broken s.f == 10
+
 end
 
 @testset "properties" begin

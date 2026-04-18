@@ -13,6 +13,15 @@ using BenchmarkTools
 @testset "bench2" begin
     y2 = MyA(3.0)
 
+    @test (@allocated y2.sx(3)) == 0
+    @test (@allocated MyAs.sx(y2, 3)) == 0
+
+    @test (@inferred y2.sx(3)) == 6.0
+    @test (@inferred MyAs.sx(y2, 3)) == 6.0
+
+    f = y2.sx
+    @test (@allocated f(3)) == 0
+
     f_cboo = (_=nothing) -> [y2.sx(i) for i in 1:100];
     f_usual = (_=nothing) -> [MyAs.sx(y2, i) for i in 1:100];
     _pr(t) = @sprintf("%.3g", t)
