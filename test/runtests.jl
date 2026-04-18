@@ -7,17 +7,15 @@ if VERSION >= v"1.8" && VERSION < v"1.12"
     include("jet_test.jl")
 end
 
-oldLOAD_PATH = copy(LOAD_PATH)
+const oldLOAD_PATH = copy(LOAD_PATH)
 try
     for dir in ("./MyAs", "./MyBs", "./MyCs")
-        if !(dir in LOAD_PATH)
-            push!(LOAD_PATH, dir)
-        end
+        dir in LOAD_PATH || push!(LOAD_PATH, dir)
     end
 
     using MyAs: MyA, MyAs
-    include("bench_tests.jl")
     include("basic_tests.jl")
+    include("bench_tests.jl")
 
 finally
     empty!(LOAD_PATH)

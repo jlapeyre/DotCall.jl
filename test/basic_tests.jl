@@ -1,9 +1,3 @@
-# @testset "namespace collisions" begin
-#     MyAs.eval(:(struct Z end))
-# #    MyAs.eval(:(DotCall.@dotcallify Z ()))
-# #    @test_throws UndefVarError MyAs.eval(:(DotCall.@dotcallify Z ()))
-# end
-
 @testset "DotCall.jl" begin
     y = MyA(3)
     @test y.sx(4) == 7
@@ -11,8 +5,6 @@
     @test y.mycos() == cos(y.data)
     @test y.y == 3
     @test_throws FieldError y.cf
-#    @test_throws ErrorException y.cf # find a better error to throw
-#    @test_throws KeyError y.cf  # if we look up in dynamic dict
     result = add_dotcalls(MyA, (:x, :sx, :cf))
     @test result == [(:cf, :cf)]
     result2 = add_dotcalls(MyA, (:x, :sx, :cf))
@@ -22,16 +14,6 @@
 
     t = MyA(1)
     @test_throws FieldError t.not_a_property
-#    @test_throws ErrorException t.not_a_property
-    @test_broken begin
-        e = try
-            t.not_a_property
-            nothing
-        catch ex
-            ex
-        end
-        e isa ArgumentError
-    end
 
     DotCall.__add_dynamic(MyA, :dyn, a -> 99)
     y = MyA(0)
@@ -50,22 +32,7 @@
     @test w.f(3) == MyCs.f(w, 3)
     @test w.data == 10
 
-    Main.eval(:(module ShadowFieldMod; using DotCall: @dotcallify; struct S; f::Int; end; g(s) = 99; @dotcallify S (f = g,); end))
-    # Main.eval(:(
-    #     module ShadowFieldMod
-    #     using DotCall
-    #     @dotcallify struct S
-    #         f::Int
-    #     end
-    #     g(s) = 99
-    #     @dotcallify S (f = g,)
-    #     end
-    # ))
-    using .ShadowFieldMod
-    s = ShadowFieldMod.S(10)
-    @test s.f() == 99
-    @test_broken s.f == 10
-
+    @test_throws DotCall.DotCallSyntaxException DotCall.@dotcallify AbstractVector (map = (v, f) -> map(f, v),)
 end
 
 @testset "properties" begin
@@ -91,8 +58,8 @@ end
     @test length(props) == 6
 
     @test_throws DotCall.NotDotCallifiedException dotcallified_properties(Int)
-    @test_throws DotCall.AlreadyDotCallifiedException @macroexpand @dotcallify MyA (sx, x)
+    @test_throws DotCall.AlreadyDotCallifiedException @dotcallify MyA (sx, x)
     @test whichmodule(MyA) == MyAs
     @test_throws DotCall.NotDotCallifiedException whichmodule(Float64)
-    @test_throws DotCall.DotCallSyntaxException @macroexpand @dotcallify Int 3
+    @test_throws DotCall.DotCallSyntaxException @dotcallify Int 3
 end

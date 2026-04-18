@@ -13,7 +13,6 @@ struct NotDotCallifiedException <: Exception
     type
 end
 
-# lazy probably not useful here
 function Base.showerror(io::IO, e::NotDotCallifiedException)
     print(io, lazy"Type $(e.type) is not DotCallified.")
 end
@@ -33,21 +32,21 @@ function _unesc(expr::Expr)
     throw(ArgumentError("Non-user error: Expression is not escaped"))
 end
 
-is_symbol(ex) = isa(ex, Symbol)
-is_head(ex, _head) = (is_expr(ex) && ex.head === _head)
-is_tuple(ex) = is_head(ex, :tuple)
-is_expr(ex) = isa(ex, Expr)
-is_assignment(ex) = is_head(ex, :(=))
+@inline _is_symbol(ex) = isa(ex, Symbol)
+@inline _is_head(ex, _head) = (_is_expr(ex) && ex.head === _head)
+@inline _is_tuple(ex) = _is_head(ex, :tuple)
+@inline _is_expr(ex) = isa(ex, Expr)
+@inline _is_assignment(ex) = _is_head(ex, :(=))
 
-function _dotcallify(Type_to_dotcallify; functup=:(()), callmethod=nothing, _getproperty=:getfield)
-    nType_to_dotcallify = esc(Type_to_dotcallify)
+function _dotcallify(_Type; functup=:(()), callmethod=nothing, _getproperty=:getfield)
+    _Type_esc = esc(_Type)
     named_tup_pairs = []
     _unesc_named_tup_pairs = []
     for ex in functup.args
         if isa(ex, Symbol)
             push!(named_tup_pairs, ((esc(ex)), (esc(ex))))
             push!(_unesc_named_tup_pairs, (ex, ex))
-        elseif is_head(ex, :(=))
+        elseif _is_head(ex, :(=))
             a = ex.args
             push!(named_tup_pairs, ((esc(a[1])), (esc(a[2]))))
             push!(_unesc_named_tup_pairs, (a[1], a[2]))
@@ -67,97 +66,81 @@ function _dotcallify(Type_to_dotcallify; functup=:(()), callmethod=nothing, _get
     # Create a single function to call rather than generating one after a symbol matches.
     # The compiler can elide the latter only sometimes
     if callmethod === nothing
-        callcode = :(callmethod(q::$nType_to_dotcallify, meth::Function, args...) = meth(q, args...);)
+        callcode = :(callmethod(q::$_Type_esc, meth::Function, args...) = meth(q, args...);)
         _callmethod = :callmethod
     else # The user can also supply a function external to the macro to call instead.
         _callmethod = esc(callmethod) # use the user-supplied method
         callcode = :(nothing)
     end
-    # The last thing to try before throwing an error is a slow looking in a Dict. This
-    # does not slow any of the earlier lookups. Probably worse is the compiler can do
-    # less optimization since the required function is not known at compile time.
-    if _getproperty === :getfield
-        # getfieldcode = :($(esc(_getproperty))(a, f)) # call getfield, or a  user-supplied function
-
-        # getfieldcode = :(begin
-        #     if parentmodule($nType_to_dotcallify) === private_properties.__module__ && hasfield($nType_to_dotcallify, f)
-        #             return getfield(a, f)
-        #     elseif haskey(DYNAMIC_PROPERTIES, f)
-        #         return addfunc(DYNAMIC_PROPERTIES[f])
-        #     else
-        #         throw(FieldError(typeof(a), f))
-        #     end
-        # end)
-        getfieldcode = :(begin
-                             if hasfield($nType_to_dotcallify, f)
-                                 return getfield(a, f)
-                             elseif haskey(DYNAMIC_PROPERTIES, f)
-                                 return addfunc(DYNAMIC_PROPERTIES[f])
-                             else
-                                 throw(FieldError(typeof(a), f))
-        #                          ts = string($nType_to_dotcallify)
-        #                          error("$ts has no property or key \"$f\"")
-                             end
-                         end)
-    else
-        getfieldcode = :($(esc(_getproperty))(a, f)) # call getfield, or a  user-supplied function
-    end
-    _getprop =
-        quote
-            $callcode;
-            const DYNAMIC_PROPERTIES = Dict{Symbol,Any}();
-            const private_properties = (__dotcall_list__ = FuncMap, __dotcall_list__expr = $(QuoteNode(unesc_named_tup_pairs)),
-                                __dotcall_callmethod__ = $(QuoteNode(callmethod)), __dotcall_getproperty__ = $(QuoteNode(_getproperty)),
-                                __module__ = @__MODULE__);
-            function Base.getproperty(a::$nType_to_dotcallify, f::Symbol)
-                addfunc(func::Function) = (args...) -> ($_callmethod)(a, func, args...);
-                addfunc(notfunc) = notfunc;
-                f in keys(private_properties) && return getfield(private_properties, f)
-                f in keys(FuncMap) && return addfunc(getproperty(FuncMap, f))
-                $getfieldcode;
-                # I don't know why I disabled the following line. It was part of a commit
-                # with message "Stop mysterious bug in QuantumCircuits.jl"
-#                $(esc(_getproperty))(a, f) # call getfield, or a  user-supplied function
-            end;
-            function Base.getproperty(t::Type{$nType_to_dotcallify}, f::Symbol)
-                f in keys(private_properties) && return getfield(private_properties, f)
-                return getfield(t, f)
-            end;
-
-            function Base.propertynames(a::$nType_to_dotcallify, private::Bool=false)
-                fields = parentmodule($nType_to_dotcallify) === private_properties.__module__ ? fieldnames($nType_to_dotcallify) : ()
-                pnames = (fields..., keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...)
-                return private ? (pnames..., keys(private_properties)...) : pnames
-            end;
-
-            # function Base.propertynames(a::$nType_to_dotcallify, private::Bool=false)
-            #     pnames = (fieldnames($nType_to_dotcallify)..., keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...)
-            #     return private ? (pnames..., keys(private_properties)...) : pnames
-            # end;
-            # function Base.propertynames(a::$nType_to_dotcallify, private::Bool=false)
-            #     pnames = (fieldnames($nType_to_dotcallify)..., keys(FuncMap)...)
-            #     if private
-            #         return (pnames..., keys(private_properties)...) # we need this for is_dotcallified, etc.
-            #     else
-            #         return pnames
-            #     end
-            # end;
-            function Base.propertynames(::Type{$nType_to_dotcallify}, private::Bool=false)
-                if private
-                    return (fieldnames(typeof($nType_to_dotcallify))..., keys(private_properties)...)
-                else
-                    return fieldnames(typeof($nType_to_dotcallify))
-                end
-            end;
-            #            function (@__MODULE__).__add_dynamic(::Type{$nType_to_dotcallify}, f::Symbol, val)
-            import DotCall: __add_dynamic
-            function DotCall.__add_dynamic(::Type{$nType_to_dotcallify}, f::Symbol, val)
-                # TODO: probably want to prohibit clobbering
-                DYNAMIC_PROPERTIES[f] = val
-            end;
-        end
+    # The last thing to try before throwing an error is a slow lookup in a Dict.  This does
+    # not slow any of the earlier lookups. Probably worse: the compiler can do less
+    # optimization since the required function is not known at compile time.
+    getfieldcode = _emit_getfield_code(_getproperty, _Type_esc)
+    _getprop = _emit_getproperty_code(callcode, _Type_esc, _getproperty,
+                                      _callmethod, callmethod, getfieldcode, unesc_named_tup_pairs)
     push!(func_decl.args, _getprop)
     return func_decl
+end
+
+# call getfield, or a  user-supplied function
+function _emit_getfield_code(_getproperty, _Type_esc)
+    _getproperty !== :getfield && return :($(esc(_getproperty))(a, f))
+    return quote
+            hasfield($_Type_esc, f) && return getfield(a, f)
+            haskey(DYNAMIC_PROPERTIES, f) && return addfunc(DYNAMIC_PROPERTIES[f])
+            return throw(FieldError(typeof(a), f))
+            #                          ts = string($nType_to_dotcallify)
+            #                          error("$ts has no property or key \"$f\"")
+    end
+end
+
+function _emit_getproperty_code(callcode, _Type_esc,
+                                      _getproperty,
+                                      _callmethod, callmethod, getfieldcode, unesc_named_tup_pairs)
+    quote
+        $callcode;
+        const DYNAMIC_PROPERTIES = Dict{Symbol,Any}();
+        const private_properties = (__dotcall_list__ = FuncMap, __dotcall_list__expr = $(QuoteNode(unesc_named_tup_pairs)),
+                            __dotcall_callmethod__ = $(QuoteNode(callmethod)), __dotcall_getproperty__ = $(QuoteNode(_getproperty)),
+                            __module__ = @__MODULE__);
+        function Base.getproperty(a::$_Type_esc, f::Symbol)
+            addfunc(func::Function) = (args...) -> ($_callmethod)(a, func, args...);
+            addfunc(notfunc) = notfunc;
+            f in keys(private_properties) && return getfield(private_properties, f)
+            f in keys(FuncMap) && return addfunc(getproperty(FuncMap, f))
+            $getfieldcode;
+            # I don't know why I disabled the following line. It was part of a commit
+            # with message "Stop mysterious bug in QuantumCircuits.jl"
+            #                $(esc(_getproperty))(a, f) # call getfield, or a  user-supplied function
+        end;
+        function Base.getproperty(t::Type{$_Type_esc}, f::Symbol)
+            f in keys(private_properties) && return getfield(private_properties, f)
+            return getfield(t, f)
+        end;
+
+        function Base.propertynames(a::$_Type_esc, private::Bool=false)
+            fields = parentmodule($_Type_esc) === private_properties.__module__ ? fieldnames($_Type_esc) : ()
+            pnames = (fields..., keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...)
+            return private ? (pnames..., keys(private_properties)...) : pnames
+        end;
+
+        function Base.propertynames(::Type{$_Type_esc}, private::Bool=false)
+            return private ?
+                (fieldnames(typeof($_Type_esc))..., keys(private_properties)...) :
+                fieldnames(typeof($_Type_esc))
+            # if private
+            #     return (fieldnames(typeof($nType_to_dotcallify))..., keys(private_properties)...)
+            # else
+            #     return fieldnames(typeof($nType_to_dotcallify))
+            # end
+        end;
+        #            function (@__MODULE__).__add_dynamic(::Type{$nType_to_dotcallify}, f::Symbol, val)
+        import DotCall: __add_dynamic
+        function DotCall.__add_dynamic(::Type{$_Type_esc}, f::Symbol, val)
+            # TODO: probably want to prohibit clobbering
+            DYNAMIC_PROPERTIES[f] = val
+        end;
+    end
 end
 
 """
@@ -186,6 +169,8 @@ required to be a symbol. For example `myf = Base._unexportedf`.
 `getproperty` must be a function. If given, it is called rather than `getfield`, when looking up a
 property that is not on the list of functions. This can be useful if you want further
 specialized behavior of `getproperty`.
+
+`T` must be a concrete type (abstract types are not supported).
 
 # Examples:
 
@@ -226,11 +211,17 @@ julia> DotCall.dotcallified_properties(a)
 @dotcallify(Type_to_dotcallify, (f1, f2, ...); callmethod=nothing, getproperty=getfield)
 ```
 """
-macro dotcallify(Type_to_dotcallify, args...)
-    _Type_to_dotcallify = Core.eval(__module__, Type_to_dotcallify)
-    is_dotcallified(_Type_to_dotcallify) && throw(AlreadyDotCallifiedException(_Type_to_dotcallify))
-    # Generate and return code
-    _prep_dotcallify(Type_to_dotcallify, args...)
+macro dotcallify(T, args...)
+    _T = Core.eval(__module__, T)
+    isabstracttype(_T) && return
+    quote
+        throw(DotCallSyntaxException(
+            LazyString("@dotcallify: cannot dotcallify abstract type ", $_T))
+              )
+    end
+    is_dotcallified(_T) &&
+        return :(throw(AlreadyDotCallifiedException($_T)))
+    _prep_dotcallify(T, args...)  # Generate and return code
 end
 
 """
@@ -240,48 +231,40 @@ Return `true` if `@dotcallify` has been applied to `T`.
 """
 is_dotcallified(::Type{T}) where T = :__dotcall_list__ in propertynames(T, true)
 
-# I don't think we want this method.
-# TODO: The same as above, really. Reorganize this
-# is_dotcallified(a) = :__dotcall_list__ in propertynames(a, true)
-
-macro _add_dotcalls(Type_to_dotcallify, args...)
-    _Type_to_dotcallify = Core.eval(__module__, Type_to_dotcallify)
-    code = _prep_dotcallify(Type_to_dotcallify, args...)
+macro _add_dotcalls(T, args...)
+    code = _prep_dotcallify(T, args...)
     return code
 end
 
-function _prep_dotcallify(Type_to_dotcallify, args...)
+# _Type is Symbol or UnionAll, possibly other types as well
+function _prep_dotcallify(_Type, args...)
+    argd = _parse_dotcall_args(args)
+    argd isa Expr && return argd # Found a syntax error
+    return _dotcallify(_Type; functup=argd[:functup], callmethod=argd[:callmethod], _getproperty=argd[:getproperty])
+end
+
+# Return a dictionary containing the parsed arguments
+# or else code that throws an exception.
+function _parse_dotcall_args(args)
     argd = Dict{Symbol,Any}()
     argd[:functup] = :(())
     argd[:callmethod] = nothing
     argd[:getproperty] = :getfield
-#    validkeys = collect(keys(argd))
     for arg in args
-        if is_tuple(arg)
+        if _is_tuple(arg)
             argd[:functup] = arg
-        elseif is_assignment(arg)
-            length(arg.args) == 2 || throw(DotCallSyntaxException("@dotcallify: Bad assignment"))
+        elseif _is_assignment(arg)
+            length(arg.args) == 2 || return :(throw(DotCallSyntaxException("@dotcallify: Bad assignment")))
             (sym, rhs) = (arg.args...,)
-            is_symbol(sym) || throw(DotCallSyntaxException("@dotcallify: LHS is not a symbol"))
-            haskey(argd, sym) || throw(DotCallSyntaxException(lazy"@dotcallify: Invalid keyword $sym"))
+            _is_symbol(sym) || return :(throw(DotCallSyntaxException("@dotcallify: LHS is not a symbol")))
+            haskey(argd, sym) || return :(throw(DotCallSyntaxException(LazyString("@dotcallify: Invalid keyword ", $sym))))
             argd[sym] = rhs
         else
-            throw(DotCallSyntaxException(lazy"@dotcallify: Invalid argument $arg"))
+            return :(throw(DotCallSyntaxException(LazyString("@dotcallify: Invalid argument ", $arg))))
         end
     end
-    return _dotcallify(Type_to_dotcallify; functup=argd[:functup], callmethod=argd[:callmethod], _getproperty=argd[:getproperty])
+    return argd
 end
-
-
-"""
-    add_dotcalls(::Type{T}, dotcalllist) -> Vector{Tuple{Symbol,Symbol}}
-
-Add more dot-callable properties to a type `T` that was already dotcallified.
-
-`dotcalllist` is an iterable of `Symbol` or pairs `:(name = func)`.
-Existing entries are left unchanged.
-Returns the pairs that were actually added (in `(name, funcname)` form).
-"""
 
 
 """
@@ -317,9 +300,16 @@ function add_dotcalls(::Type{DottedT}, dotcalllist) where DottedT
     expreq = ((:($(x[1])=$(x[2])) for x in expr)...,)
     callmethod = DottedT.__dotcall_callmethod__
     _getproperty = DottedT.__dotcall_getproperty__
-    _dotcalllist = Expr(:tuple, expreq...)
+    # Delete methods to supress warning on overwriting `Core.eval(...` lines.
+    _un_dotcall(DottedT)
 
-    # Delete methods just to supress the warning about them being overwritten in the `Core.eval(...` lines
+    Core.eval(DottedT.__module__, :(using DotCall: @_add_dotcalls))
+    Core.eval(DottedT.__module__,
+              :(@_add_dotcalls $DottedT callmethod=$callmethod getproperty=$_getproperty ($(expreq...),)))
+    return toadd
+end
+
+function _un_dotcall(::Type{DottedT}) where DottedT
     hasmethod(Base.getproperty, (DottedT, Symbol)) && Base.delete_method(which(Base.getproperty, (DottedT, Symbol)))
     hasmethod(Base.getproperty, (Type{DottedT}, Symbol)) && Base.delete_method(which(Base.getproperty, (Type{DottedT}, Symbol)))
     hasmethod(Base.propertynames, (DottedT,)) && Base.delete_method(which(Base.propertynames, (DottedT,)))
@@ -327,11 +317,6 @@ function add_dotcalls(::Type{DottedT}, dotcalllist) where DottedT
     hasmethod(Base.propertynames, (Type{DottedT},)) && Base.delete_method(which(Base.propertynames, (Type{DottedT},)))
     hasmethod(Base.propertynames, (Type{DottedT}, Bool)) && Base.delete_method(which(Base.propertynames, (Type{DottedT}, Bool)))
     hasmethod(DotCall.__add_dynamic, (Type{DottedT}, Symbol, Any)) && Base.delete_method(which(DotCall.__add_dynamic, (Type{DottedT}, Symbol, Any)))
-
-    Core.eval(DottedT.__module__, :(using DotCall: @_add_dotcalls))
-    Core.eval(DottedT.__module__,
-              :(@_add_dotcalls $DottedT callmethod=$callmethod getproperty=$_getproperty ($(expreq...),)))
-    return toadd
 end
 
 """

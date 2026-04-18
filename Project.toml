@@ -1,13 +1,17 @@
 name = "DotCall"
 uuid = "c8efb2cb-5e3b-4fe2-bcce-5cd9f862e77b"
-authors = ["John Lapeyre <jlapeyre@users.noreply.github.com> and contributors"]
 version = "0.2.0"
+authors = ["John Lapeyre <jlapeyre@users.noreply.github.com> and contributors"]
+
+[deps]
+Runic = "62bfec6d-59d7-401d-8490-b29ee721c001"
 
 [compat]
 Aqua = ">= 0.8"
-julia = "1.7"
 JET = ">= 0.0"
+Runic = "1.3.0"
 Test = ">= 0.0"
+julia = "1.7"
 
 [extras]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"

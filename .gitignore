@@ -5,3 +5,4 @@
 .envrc
 repl_history.jl
 bin/
+coverage/
