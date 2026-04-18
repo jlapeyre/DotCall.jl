@@ -1,7 +1,11 @@
 #using Revise
 using DotCall
 
+<<<<<<< Updated upstream
 DotCall.DotCallSyntaxException DotCall.@dotcallify AbstractVector (map = (v, f) -> map(f, v),)
+=======
+DotCall.@dotcallify AbstractVector (map = (v, f) -> map(f, v),)
+>>>>>>> Stashed changes
 
 import Base.Iterators: Filter
 import Base.Iterators: Drop
