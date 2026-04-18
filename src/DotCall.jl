@@ -1,14 +1,41 @@
+"""
+`DotCall` — zero-overhead dot-call dispatch for user types.
+
+- `@dotcallify(T, (f, g, alias = otherf); callmethod=nothing, getproperty=getfield)`
+  makes `obj.f(args...)` call `ff(obj, args...)` (or `callmethod(obj, f, args...)` if given).
+
+- `add_dotcalls(T, ...)` extends the property set; `dotcallified_properties(T)` inspects it.
+
+- `whichmodule(T)` shows where `@dotcallify` ran; `__add_dynamic` adds runtime properties.
+
+- Defines `Base.getproperty`/`propertynames` specialized on `T`; internal helpers are underscored.
+"""
 module DotCall
 
 function __add_dynamic end
 
 export @dotcallify, add_dotcalls, is_dotcallified,
-    dotcallified_properties, whichmodule
+    dotcallified_properties, whichmodule,
+    DotCallSyntaxException,
+    NotDotCallifiedException,
+    AlreadyDotCallifiedException
 
+"""
+    DotCallSyntaxException(msg::String)
+
+Thrown when @dotcallify receives invalid syntax, arguments, or keywords.
+Fields: msg::String — human-readable explanation.
+"""
 struct DotCallSyntaxException <: Exception
     msg::String
 end
 
+"""
+    NotDotCallifiedException(type)
+
+Thrown when an API requires a dotcallified type but `type` has not been dotcallified.
+Fields: type — the offending type.
+"""
 struct NotDotCallifiedException <: Exception
     type
 end
@@ -17,6 +44,12 @@ function Base.showerror(io::IO, e::NotDotCallifiedException)
     print(io, lazy"Type $(e.type) is not DotCallified.")
 end
 
+"""
+    AlreadyDotCallifiedException(type)
+
+Thrown when attempting to dotcallify `type` more than once.
+Fields: type — the already dotcallified type.
+"""
 struct AlreadyDotCallifiedException <: Exception
     type
 end
@@ -59,10 +92,17 @@ function _dotcallify(_Type; functup=:(()), callmethod=nothing, _getproperty=:get
     func_decl = Expr(:block, (:(function $func end) for (sym, func) in named_tup_pairs if isa(_unesc(func), Symbol))...)
 
     # Build a NamedTuple like (f=f, g=g, ....)
-    tuple_arg = ((:($sym = $func) for (sym, func) in named_tup_pairs)...,)
-    named_tuple = Expr(:const, Expr(:(=), :FuncMap, Expr(:tuple, tuple_arg...)))
-    push!(func_decl.args, named_tuple)
-
+    push!(func_decl.args,
+          let tuple_arg = ((:($sym = $func) for (sym, func) in named_tup_pairs)...,)
+              # FuncMap: per-type constant NamedTuple mapping property Symbols to entries.
+              # Entries may be Functions or values; getproperty wraps Functions via callmethod, returns values as-is.
+              # Keys(FuncMap) are the dotcallified properties; used by propertynames(obj) and dotcallified_properties(T).
+              # FuncMap is not mutated at runtime; add_dotcalls regenerates this binding to extend it.
+              # Distinct from DYNAMIC_PROPERTIES, which holds runtime-added entries.
+              property_to_func_map = Expr(:(=), :FuncMap, Expr(:tuple, tuple_arg...))
+              const_named_tuple = Expr(:const, property_to_func_map)
+          end
+          )
     # Create a single function to call rather than generating one after a symbol matches.
     # The compiler can elide the latter only sometimes
     if callmethod === nothing
@@ -94,26 +134,62 @@ function _emit_getfield_code(_getproperty, _Type_esc)
     end
 end
 
-# The type annotations here are only for clarity. There may be valid cases that are not covered by these annotations
-function _emit_getproperty_code(call_method_def::Union{Expr, Symbol}, _Type_esc,
-                                      _getproperty,
-                                      _callmethod, call_method_sym::Union{Symbol, Nothing}, getfieldcode, unesc_named_tup_pairs)
+"""
+The following line
+```
+_as_property(f::Function) = (args...) -> (_callmethod_ref)(a, f, args...)
+```
+Does:
+- It defines a method for _as_property when given a Function f.
+- It returns a new anonymous function (a closure) that takes varargs args....
+- That returned function, when invoked, calls _callmethod_ref(a, f, args...), i.e.:
+  - binds the instance a from the surrounding scope,
+  - uses the callmethod adapter _callmethod_ref,
+  - forwards the caller’s arguments to f via that adapter.
+- It captures a and _callmethod_ref lexically; it does not call f at definition time.
+- Net effect: adapt a stored function into a property value that behaves like obj.f(args...) with custom callmethod.
+
+# Example
+```
+ _callmethod_ref = addto!
+ a = MyB(3)
+ g = _as_property(MyBs.sx)
+ g(4)  # calls addto!(a, MyBs.sx, 4)
+```
+"""
+
+function _emit_getproperty_code(
+    call_method_def::Union{Expr, Symbol},
+    _Type_esc,
+    dotcall_getproperty,
+    _callmethod,
+    call_method_sym::Union{Symbol, Nothing},
+    getfieldcode,
+    unesc_named_tup_pairs
+    )
     quote
         $call_method_def;
         const DYNAMIC_PROPERTIES = Dict{Symbol,Any}();
-        const private_properties = (__dotcall_list__ = FuncMap, __dotcall_list__expr = $(QuoteNode(unesc_named_tup_pairs)),
-                            __dotcall_callmethod__ = $(QuoteNode(call_method_sym)), __dotcall_getproperty__ = $(QuoteNode(_getproperty)),
-                            __module__ = @__MODULE__);
+
+        # Expose FuncMap for introspection: T.__dotcall_list__ === FuncMap.
+        # Stored raw pairs in __dotcall_list__expr support add_dotcalls regeneration.
+        # __dotcall_callmethod__ and __dotcall_getproperty__ record original keywords.
+        const private_properties = (
+            __dotcall_list__ = FuncMap,
+            __dotcall_list__expr = $(QuoteNode(unesc_named_tup_pairs)),
+            __dotcall_callmethod__ = $(QuoteNode(call_method_sym)),
+            __dotcall_getproperty__ = $(QuoteNode(dotcall_getproperty)),
+            __module__ = @__MODULE__
+        );
+
         function Base.getproperty(a::$_Type_esc, f::Symbol)
             addfunc(func::Function) = (args...) -> ($_callmethod)(a, func, args...);
-            addfunc(notfunc) = notfunc;
+            addfunc(not_a_func) = not_a_func;
             f in keys(private_properties) && return getfield(private_properties, f)
             f in keys(FuncMap) && return addfunc(getproperty(FuncMap, f))
             $getfieldcode;
-            # I don't know why I disabled the following line. It was part of a commit
-            # with message "Stop mysterious bug in QuantumCircuits.jl"
-            #                $(esc(_getproperty))(a, f) # call getfield, or a  user-supplied function
         end;
+
         function Base.getproperty(t::Type{$_Type_esc}, f::Symbol)
             f in keys(private_properties) && return getfield(private_properties, f)
             return getfield(t, f)
@@ -129,13 +205,8 @@ function _emit_getproperty_code(call_method_def::Union{Expr, Symbol}, _Type_esc,
             return private ?
                 (fieldnames(typeof($_Type_esc))..., keys(private_properties)...) :
                 fieldnames(typeof($_Type_esc))
-            # if private
-            #     return (fieldnames(typeof($nType_to_dotcallify))..., keys(private_properties)...)
-            # else
-            #     return fieldnames(typeof($nType_to_dotcallify))
-            # end
         end;
-        #            function (@__MODULE__).__add_dynamic(::Type{$nType_to_dotcallify}, f::Symbol, val)
+
         import DotCall: __add_dynamic
         function DotCall.__add_dynamic(::Type{$_Type_esc}, f::Symbol, val)
             # TODO: probably want to prohibit clobbering
@@ -214,12 +285,10 @@ julia> DotCall.dotcallified_properties(a)
 """
 macro dotcallify(T, args...)
     _T = Core.eval(__module__, T)
-    isabstracttype(_T) && return
-    quote
+    isabstracttype(_T) && return :(
         throw(DotCallSyntaxException(
             LazyString("@dotcallify: cannot dotcallify abstract type ", $_T))
-              )
-    end
+              ))
     is_dotcallified(_T) &&
         return :(throw(AlreadyDotCallifiedException($_T)))
     _prep_dotcallify(T, args...)  # Generate and return code
@@ -229,6 +298,10 @@ end
     is_dotcallified(::Type{T}) -> Bool
 
 Return `true` if `@dotcallify` has been applied to `T`.
+
+This checks if the property `__dotcall_list__` is defined for `T`.
+
+See [@ref(dotcallified_properties)]
 """
 is_dotcallified(::Type{T}) where T = :__dotcall_list__ in propertynames(T, true)
 
@@ -323,8 +396,12 @@ end
 """
     dotcallified_properties(::Type{T}) -> NamedTuple
 
-Return the `NamedTuple` mapping property names to the functions or values
-registered by `@dotcallify` (including any added via `add_dotcalls`).
+Return the `NamedTuple` mapping property names to the functions or values registered by `@dotcallify`.
+
+This also includes any values added via `add_dotcalls`.
+Typically, the entries in the `NamedTuple` are of the form `func = func`.
+This means that `obj.func(args...)` dispatches to `func(obj, args...)`.
+If, however, the entry is of the form `name = func`, then `obj.name(args...)` dispatches to `func(obj, args...)`.
 """
 function dotcallified_properties(::Type{T}) where T
     is_dotcallified(T) || throw(NotDotCallifiedException(T))
