@@ -112,13 +112,17 @@ function _dotcallify(Type_to_dotcallify; functup=:(()), callmethod=nothing, _get
                 return getfield(t, f)
             end;
             function Base.propertynames(a::$nType_to_dotcallify, private::Bool=false)
-                pnames = (fieldnames($nType_to_dotcallify)..., keys(FuncMap)...)
-                if private
-                    return (pnames..., keys(private_properties)...) # we need this for is_dotcallified, etc.
-                else
-                    return pnames
-                end
+                pnames = (fieldnames($nType_to_dotcallify)..., keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...)
+                return private ? (pnames..., keys(private_properties)...) : pnames
             end;
+            # function Base.propertynames(a::$nType_to_dotcallify, private::Bool=false)
+            #     pnames = (fieldnames($nType_to_dotcallify)..., keys(FuncMap)...)
+            #     if private
+            #         return (pnames..., keys(private_properties)...) # we need this for is_dotcallified, etc.
+            #     else
+            #         return pnames
+            #     end
+            # end;
             function Base.propertynames(::Type{$nType_to_dotcallify}, private::Bool=false)
                 if private
                     return (fieldnames(typeof($nType_to_dotcallify))..., keys(private_properties)...)

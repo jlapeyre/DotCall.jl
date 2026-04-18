@@ -30,12 +30,11 @@ end
         end
         e isa ArgumentError
     end
-#    @test_broken let e = try t.not_a_property; nothing; catch ex; ex; end; e isa ArgumentError; end
 
     DotCall.__add_dynamic(MyA, :dyn, a -> 99)
     y = MyA(0)
     @test y.dyn() == 99
-    @test_broken :dyn in propertynames(y)
+    @test :dyn in propertynames(y)
 
     using MyBs: MyB, addto!, MyBs
     z = MyB(3)
@@ -63,8 +62,8 @@ end
                                        :__dotcall_callmethod__, :__dotcall_getproperty__, :__module__)
     @test fieldnames(MyA) == (:data,)
     z = MyA(4.1)
-    @test propertynames(z) == (:data, :sx, :x, :sin, :y, :mycos, :cf)
-    @test propertynames(z, true) == (:data, :sx, :x, :sin, :y, :mycos, :cf,
+    @test propertynames(z) == (:data, :sx, :x, :sin, :y, :mycos, :cf, :dyn)
+    @test propertynames(z, true) == (:data, :sx, :x, :sin, :y, :mycos, :cf, :dyn,
                                   :__dotcall_list__, :__dotcall_list__expr, :__dotcall_callmethod__, :__dotcall_getproperty__, :__module__)
     @test_throws MethodError fieldnames(z)
 end
