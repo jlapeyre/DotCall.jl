@@ -1,6 +1,8 @@
 #using Revise
 using DotCall
 
+DotCall.DotCallSyntaxException DotCall.@dotcallify AbstractVector (map = (v, f) -> map(f, v),)
+
 import Base.Iterators: Filter
 import Base.Iterators: Drop
 import Base.Iterators: drop as idrop

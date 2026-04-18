@@ -94,14 +94,15 @@ function _emit_getfield_code(_getproperty, _Type_esc)
     end
 end
 
-function _emit_getproperty_code(callcode, _Type_esc,
+# The type annotations here are only for clarity. There may be valid cases that are not covered by these annotations
+function _emit_getproperty_code(call_method_def::Union{Expr, Symbol}, _Type_esc,
                                       _getproperty,
-                                      _callmethod, callmethod, getfieldcode, unesc_named_tup_pairs)
+                                      _callmethod, call_method_sym::Union{Symbol, Nothing}, getfieldcode, unesc_named_tup_pairs)
     quote
-        $callcode;
+        $call_method_def;
         const DYNAMIC_PROPERTIES = Dict{Symbol,Any}();
         const private_properties = (__dotcall_list__ = FuncMap, __dotcall_list__expr = $(QuoteNode(unesc_named_tup_pairs)),
-                            __dotcall_callmethod__ = $(QuoteNode(callmethod)), __dotcall_getproperty__ = $(QuoteNode(_getproperty)),
+                            __dotcall_callmethod__ = $(QuoteNode(call_method_sym)), __dotcall_getproperty__ = $(QuoteNode(_getproperty)),
                             __module__ = @__MODULE__);
         function Base.getproperty(a::$_Type_esc, f::Symbol)
             addfunc(func::Function) = (args...) -> ($_callmethod)(a, func, args...);
