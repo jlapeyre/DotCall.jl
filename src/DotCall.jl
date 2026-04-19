@@ -68,16 +68,11 @@ function _parse_dotcall_properties(prop_func_tuple)
     _named_tup_pairs = []
     _unesc_named_tup_pairs = []
     for ex in prop_func_tuple.args
-        (prop, func) = isa(ex, Symbol) ? (ex, ex) :
+        (prop, func) =
+            isa(ex, Symbol) ? (ex, ex) :
             _is_head(ex, :(=)) ? (ex.args[1], ex.args[2]) :
             return nothing
-        # if isa(ex, Symbol)
-        #     (prop, func) = (ex, ex)
-        # elseif _is_head(ex, :(=))
-        #     (prop, func) = (ex.args[1], ex.args[2])
-        # else
-        #     return nothing
-        # end
+
         push!(_named_tup_pairs, ((esc(prop)), (esc(func))))
         push!(_unesc_named_tup_pairs, (prop, func))
     end
@@ -112,14 +107,8 @@ function _dotcallify(_Type; functup = :(()), callmethod = nothing, _getproperty 
     # Create a single function to call rather than generating one after a symbol matches.
     # The compiler can elide the latter only sometimes.
     if callmethod === nothing
-        # Creates global vars. (Ok too)
-        # callcode = :(callmethod(q::$_Type_esc, meth::Function, args...) = meth(q, args...);)
-        # _callmethod = :callmethod
-
-        # LLM suggests using a local var instead.
         callcode = :(local _callmethod_ref = (q, meth::Function, args...) -> meth(q, args...))
         _callmethod = :_callmethod_ref
-
     else # The user can also supply a function external to the macro to call instead.
         _callmethod = esc(callmethod) # use the user-supplied method
         callcode = :(nothing)
@@ -128,11 +117,17 @@ function _dotcallify(_Type; functup = :(()), callmethod = nothing, _getproperty 
     # not slow any of the earlier lookups. Probably worse: the compiler can do less
     # optimization since the required function is not known at compile time.
     getfieldcode = _emit_getfield_code(_getproperty, _Type_esc)
-    _getprop = _emit_getproperty_code(
-        callcode, _Type_esc, _getproperty,
-        _callmethod, callmethod, getfieldcode, unesc_named_tup_pairs
-    )
-    push!(func_decl.args, _getprop)
+    push!(func_decl.args,
+          _emit_getproperty_code(
+              _Type_esc,
+              unesc_named_tup_pairs,
+              callcode,
+              _getproperty,
+              _callmethod,
+              callmethod,
+              getfieldcode,
+          )
+          )
     return func_decl
 end
 
@@ -171,13 +166,14 @@ Does:
 """
 
 function _emit_getproperty_code(
+    _Type_esc,
+    unesc_named_tup_pairs,
         call_method_def::Union{Expr, Symbol},
-        _Type_esc,
         dotcall_getproperty,
         _callmethod,
         call_method_sym::Union{Symbol, Nothing},
         getfieldcode,
-        unesc_named_tup_pairs
+
     )
     return quote
         $call_method_def
