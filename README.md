@@ -5,8 +5,7 @@
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![JET QA](https://img.shields.io/badge/JET.jl-%E2%9C%88%EF%B8%8F-%23aa4444)](https://github.com/aviatesk/JET.jl)
 
-This package facilitates using the “dot notation” for calling methods that is common in class-based, object-oriented languages.
-It provides a macro `@dotcallify` that allows you to call an existing method
+DotCall enables “dot notation” for calling functions on user-defined types, with zero runtime overhead. It provides a macro, `@dotcallify`, that allows you to call an existing method
 ```julia
 f(a::A, args...)
 ```
@@ -15,142 +14,154 @@ like this:
 a.f(args...)
 ```
 
-### Example
+## Installation
 
+- Julia ≥ 1.7 is supported.
+- In the Pkg REPL:
 ```julia
-module Amod
+pkg> add DotCall
+```
 
+## Quickstart
+
+Three minimal examples covering common features.
+
+1) Basic: call functions as properties
+```julia
+module M1
 using DotCall: @dotcallify
-
-struct A
-  x::Int
-end
-
-@dotcallify A (f, g)
-
-f(a::A, x, y) = a.x + x + y
-g(a::A) = a.x
-
-end # module Amod
-```
-
-Then you can write either `Amod.f(a, 1, 2)` or `a.f(1, 2)`.
-
-### Performance
-
-Benchmarking has not revealed any runtime performance penalty when calling a method using dot notation.
-
-For example, the script [examples/smalltest.jl](./examples/smalltest.jl)
-```julia
-push!(LOAD_PATH, "./test/MyAs/", "./test/MyBs/")
-using MyAs
-using BenchmarkTools
-const y2 = MyA(5)
-@btime [y2.sx(i) for i in 1:100];
-@btime [MyAs.sx(y2, i) for i in 1:100];
-```
-Prints:
-```
-  40.218 ns (1 allocation: 896 bytes)
-  40.025 ns (1 allocation: 896 bytes)
-```
-
-### Packages that use DotCall
-
-`DotCall.jl` was previously named `CBOOCall.jl`, but only the name changed, not the API (aside from minor updates and fixes).
-
-The package [QuantumCircuits.jl](https://github.com/rafal-pracht/QuantumCircuits.jl) uses `CBOOCall.jl`.
-
-The main motivation is to make it easy to call many functions with short names without bringing them into the user’s scope. For example, `s.x(1)`, `s.y(3)`, `s.z(3)`, etc. We want to do this without claiming `x`, `y`, `z`, among others. This is all the package does.
-
-For example, in building quantum computing circuits programmatically, people really want to write `circ.x(1)` to add an `X` gate on wire `1`. You could do
-```julia
-using QCircuit: add!  # okay to import this
-add!(circ, QCircuit.x, 1) # But I really don't want to import x, y, z, etc.
-```
-
-Here is [an example](https://github.com/rafal-pracht/QuantumCircuits.jl/blob/b1463aa6aac3c088c3ca14b90067a525788ddf8b/src/QCircuits/Circuit.jl#L93) from an application:
-```julia
-@dotcallify QCircuit (x, sx, y, z, h, cx, s, sdg, t, tdg, u, u3, rx, ry, rz, rzx, u4, barrier, measure)
-```
-
-### Usage
-
-#### Functions and macros
-
-See the docstrings for the following macros and methods.
-
-`@dotcallify`, `add_dotcalls`, `is_dotcallified`, `whichmodule`, `dotcallified_properties`.
-
-#### `@dotcallify` docstring
-
-    @dotcallify(Type_to_dotcallify, (f1, f2, fa = Mod.f2...), callmethod=nothing, getproperty=getfield)
-
-Allows functions of the form `f1(s::Type_to_dotcallify, args...)` to also be called with `s.f1(args...)` with no performance penalty.
-
-`callmethod` and `getproperty` are keyword arguments.
-
-If an element of the `Tuple` is an assignment `sym = func`, then `sym` is the property
-that will call `func`. `sym` must be a simple identifier (a symbol). `func` is not
-required to be a symbol. For example `myf = Base._unexportedf`.
-
-If `callmethod` is supplied, then `s.f1(args...)` is translated to `callmethod(s, f1,
-args...)` instead of `f1(s, args...)`.
-
-`@dotcallify` works by writing methods (or clobbering methods) for the functions
-`Base.getproperty` and `Base.propertynames`.
-
-`getproperty` must be a function. If supplied, it is called rather than `getfield` when looking up a
-property that is not in the list of functions. This can be useful if you want further
-specialized behavior of `getproperty`.
-
-`@dotcallify` must be called after the definition of `Type_to_dotcallify`, but may
-be called before the functions are defined.
-
-If an entry is not a function, then it is returned rather than called. For example,
-`@dotcallify MyStruct (y=3,)`. Callable objects meant to be called must be wrapped in a
-function.
-
-#### Examples
-
-* Use within a module
-
-```julia
-module Amod
-import DotCall
-
 struct A
     x::Int
 end
-
-DotCall.@dotcallify A (w, z)
-
-w(a::A, y) = a.x + y
-z(a::A, x, y) = a.x + y + x
-end # module
+@dotcallify A (f, g)
+f(a::A, y) = a.x + y
+g(a::A) = a.x
+end
 ```
 ```julia-repl
-julia> a = Amod.A(3);
+julia> a = M1.A(3);
 
-julia> Amod.w(a, 4) == a.w(4) == 7
-true
-
-julia> DotCall.whichmodule(a)
-Main.Amod
-
-julia> DotCall.dotcallified_properties(a)
-(w = Main.Amod.w, z = Main.Amod.z)
+julia> a.f(2), a.g()
+(5, 3)
 ```
 
-* The following two calls have the same effect.
-
+2) Aliases and non-callable properties (values and closures)
 ```julia
-@dotcallify(Type_to_dotcallify, (f1, f2, ...))
+module M2
+using DotCall: @dotcallify
+struct B
+    x::Float64
+end
+@dotcallify B (sq = b -> b.x^2, y = 3)
+end
+```
+```julia-repl
+julia> b = M2.B(4.0);
 
-@dotcallify(Type_to_dotcallify, (f1, f2, ...), callmethod=nothing, getproperty=getfield)
+julia> b.sq()
+16.0
+
+julia> b.y
+3
 ```
 
-<!--  LocalWords:  DotCall args Benchmarking smalltest jl julia MyAs const MyA sx
- -->
-<!--  LocalWords:  BenchmarkTools btime ns Amod dotcall struct docstring
- -->
+3) Custom call adapter via `callmethod`
+```julia
+module M3
+using DotCall: @dotcallify
+struct C
+    x::Int
+end
+@dotcallify C callmethod=addto! (inc)
+inc(c::C, y) = c.x + y
+addto!(c::C, gate::Function, args...) = (:called, gate(c, args...))
+end
+```
+```julia-repl
+julia> c = M3.C(10);
+
+julia> c.inc(5)
+(:called, 15)
+```
+
+## Concepts
+
+- Properties and functions
+  - `@dotcallify T (f, g)` exposes `obj.f(args...)` → `f(obj, args...)`.
+  - Use `name = func` to register an alias or a non-callable value: `@dotcallify T (y = 3, mycos = a -> cos(a.x))`.
+- callmethod adapter
+  - With `callmethod=cm`, `obj.f(args...)` becomes `cm(obj, f, args...)`.
+- Fallback getproperty
+  - By default, non-dotcall properties fall back to `getfield`.
+  - You can override with `getproperty=mygetproperty` to customize fallback behavior.
+- Dot-call once per type
+  - Each concrete type can be dotcallified once; use `add_dotcalls` to extend later.
+
+## Advanced usage
+
+- Extend an existing set with `add_dotcalls`
+```julia
+@dotcallify T (f, g)
+add_dotcalls(T, (:h, :(k = othermod.k)))
+```
+
+- Introspection
+```julia
+dotcallified_properties(T)  # NamedTuple of registered properties → functions/values
+whichmodule(T)              # Module where @dotcallify was invoked
+is_dotcallified(T)          # Bool
+```
+
+- Custom `getproperty`
+```julia
+@dotcallify T getproperty=mygetproperty (f, g)
+mygetproperty(t::T, s::Symbol) = getfield(t, s)  # example passthrough
+```
+
+## API reference
+
+- Macros and functions
+  - `@dotcallify(T, (f1, f2, name = func); callmethod=nothing, getproperty=getfield)`
+  - `add_dotcalls(::Type{T}, dotcalllist)` — extend the registered properties.
+  - `is_dotcallified(::Type{T}) -> Bool`
+  - `dotcallified_properties(::Type{T}) -> NamedTuple`
+  - `whichmodule(::Type{T}) -> Module`
+- Exceptions
+  - `DotCallSyntaxException`
+  - `NotDotCallifiedException`
+  - `AlreadyDotCallifiedException`
+
+## Performance
+
+DotCall aims for zero-overhead dispatch; in practice, calls through `obj.f(...)` match direct calls to `f(obj, ...)` in throughput and allocation.
+
+Reproducible sketch:
+```julia
+using DotCall, BenchmarkTools
+struct A; x::Int; end
+@dotcallify A (f,)
+f(a::A, y) = a.x + y
+a = A(5)
+@btime f($a, 10)
+@btime $a.f(10)
+```
+
+## Limitations and caveats
+
+- Only concrete types are supported.
+- You can dotcallify a given type only once; use `add_dotcalls` to add more later.
+- The package defines specialized `Base.getproperty`/`Base.propertynames` methods for your type.
+- Name collisions: properties registered via `@dotcallify` appear in `propertynames(obj)`; avoid clashing with existing fields you intend to access by name.
+- If an entry is not a function, it is returned as a value and not called.
+
+## Contributing
+
+- Issues and PRs are welcome.
+- Run tests (includes Aqua and JET checks):
+```julia
+julia --project -e 'using Pkg; Pkg.test()'
+```
+
+## License
+
+MIT License. See the LICENSE file in this repository.
