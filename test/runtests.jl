@@ -14,7 +14,7 @@ try
     end
 
     using MyAs: MyA, MyAs
-    include("basic_tests.jl")
+    include("dotcall_tests.jl")
     include("bench_tests.jl")
 
 finally

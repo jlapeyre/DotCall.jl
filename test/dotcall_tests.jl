@@ -1,3 +1,39 @@
+@testset "MyAs return types" begin
+    assert_rt = (f, T, args...) -> begin
+        @test (@inferred f(args...)) isa T
+        @test (@allocated f(args...)) == 0
+    end
+
+    # MyAs Int
+
+    y = MyA(3)
+    assert_rt(y.sx, Int, 4)
+    assert_rt(() -> y.x(), Int)
+    assert_rt(() -> y.sin(), Float64)
+    assert_rt(() -> y.mycos(), Float64)
+    @test y.y isa Int
+
+    #  MyAs Float64
+
+    y2 = MyA(3.0)
+    assert_rt(y2.sx, Float64, 3)
+    assert_rt(() -> y2.x(), Float64)
+    assert_rt(() -> y2.sin(), Float64)
+    assert_rt(() -> y2.mycos(), Float64)
+
+    using MyBs: MyB, addto!, MyBs
+
+    z = MyB(3)
+    assert_rt(z.sx, Tuple{Symbol,Int}, 4)
+    assert_rt(z.sin, Tuple{Symbol,Float64})
+    assert_rt(() -> MyBs.addto!(z, MyBs.sx, 4), Tuple{Symbol,Int})
+
+    using MyCs: MyC, MyCs
+    w = MyC(10)
+    assert_rt(w.f, Int, 3)
+    @test w.data isa Int
+end
+
 @testset "DotCall.jl" begin
     y = MyA(3)
     @test y.sx(4) == 7
@@ -33,6 +69,7 @@
     @test w.data == 10
 
     @test_throws DotCall.DotCallSyntaxException DotCall.@dotcallify AbstractVector (map = (v, f) -> map(f, v),)
+    @test_throws ArgumentError @dotcallify Int (f, g, 1, 2)
 end
 
 @testset "properties" begin
