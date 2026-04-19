@@ -14,6 +14,10 @@ try
     end
 
     using MyAs: MyA, MyAs
+
+    # Several commits ago, running bench_tests.jl before "dotcall_tests.jl" was fine
+    # Now, it is so slow that it essentially never finishes.
+    # A bug was introduced.
     include("dotcall_tests.jl")
     include("bench_tests.jl")
 

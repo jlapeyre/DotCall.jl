@@ -24,7 +24,7 @@ pkg> add DotCall
 
 ## Quickstart
 
-Three minimal examples covering common features.
+Three examples covering common features.
 
 1) Basic: call functions as properties
 ```julia
@@ -135,7 +135,7 @@ mygetproperty(t::T, s::Symbol) = getfield(t, s)  # example passthrough
 
 DotCall aims for zero-overhead dispatch; in practice, calls through `obj.f(...)` match direct calls to `f(obj, ...)` in throughput and allocation.
 
-Reproducible sketch:
+Benchmark code:
 ```julia
 using DotCall, BenchmarkTools
 struct A; x::Int; end
