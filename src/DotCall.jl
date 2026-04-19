@@ -82,14 +82,14 @@ function _parse_dotcall_properties(prop_func_tuple)
 end
 
 function _dotcallify(_Type; functup = :(()), callmethod = nothing, _getproperty = :getfield)
-    _Type_esc = esc(_Type)
+    _escaped_Type = esc(_Type)
 
     parse_prop_result = _parse_dotcall_properties(functup)
     isnothing(parse_prop_result) && return :(throw(ArgumentError("Expecting a function name or sym=func")))
-    (escaped_named_tup_pairs, unesc_named_tup_pairs) = parse_prop_result
+    (escaped_pairs, unesc_pairs) = parse_prop_result
 
     # Declare functions in case no methods for them are yet defined
-    func_decl = Expr(:block, (:(function $(esc(func)) end) for (sym, func) in unesc_named_tup_pairs if isa(func, Symbol))...)
+    func_decl = Expr(:block, (:(function $(esc(func)) end) for (sym, func) in unesc_pairs if isa(func, Symbol))...)
 
     # Build a NamedTuple like (f=f, g=g, ....)
     # FuncMap: per-type constant NamedTuple mapping property Symbols to entries.
@@ -100,7 +100,7 @@ function _dotcallify(_Type; functup = :(()), callmethod = nothing, _getproperty 
     push!(
         func_decl.args,
         let
-            property_to_func_map = Expr(:(=), :FuncMap, Expr(:tuple, escaped_named_tup_pairs...))
+            property_to_func_map = Expr(:(=), :FuncMap, Expr(:tuple, escaped_pairs...))
             const_named_tuple = Expr(:const, property_to_func_map)
         end
     )
@@ -116,29 +116,22 @@ function _dotcallify(_Type; functup = :(()), callmethod = nothing, _getproperty 
     # The last thing to try before throwing an error is a slow lookup in a Dict.  This does
     # not slow any of the earlier lookups. Probably worse: the compiler can do less
     # optimization since the required function is not known at compile time.
-    getfieldcode = _emit_getfield_code(_getproperty, _Type_esc)
-    push!(func_decl.args,
-          _emit_getproperty_code(
-              _Type_esc,
-              unesc_named_tup_pairs,
-              callcode,
-              _getproperty,
-              _callmethod,
-              callmethod,
-              getfieldcode,
-          )
-          )
-    return func_decl
-end
+    getfieldcode = _emit_getfield_code(_getproperty, _escaped_Type)
 
-# call getfield, or a  user-supplied function
-function _emit_getfield_code(_getproperty, _Type_esc)
-    _getproperty !== :getfield && return :($(esc(_getproperty))(a, f))
-    return quote
-        hasfield($_Type_esc, f) && return getfield(a, f)
-        haskey(DYNAMIC_PROPERTIES, f) && return addfunc(DYNAMIC_PROPERTIES[f])
-        return throw(FieldError(typeof(a), f))
-    end
+    push!(
+        func_decl.args,
+
+        _emit_getproperty_code(
+            _escaped_Type,   # Type to dotcallify
+            unesc_pairs, # pairs mapping properties to functions
+            callcode,
+            _getproperty,
+            _callmethod,
+            callmethod,
+            getfieldcode,
+        )
+    )
+    return func_decl
 end
 
 """
@@ -166,14 +159,13 @@ Does:
 """
 
 function _emit_getproperty_code(
-    _Type_esc,
-    unesc_named_tup_pairs,
+        _escaped_Type,  # Type to dotcallify
+        unesc_pairs,
         call_method_def::Union{Expr, Symbol},
         dotcall_getproperty,
         _callmethod,
         call_method_sym::Union{Symbol, Nothing},
         getfieldcode,
-
     )
     return quote
         $call_method_def
@@ -184,45 +176,54 @@ function _emit_getproperty_code(
         # __dotcall_callmethod__ and __dotcall_getproperty__ record original keywords.
         const private_properties = (
             __dotcall_list__ = FuncMap,
-            __dotcall_list__expr = $(QuoteNode(unesc_named_tup_pairs)),
+            __dotcall_list__expr = $(QuoteNode(unesc_pairs)),
             __dotcall_callmethod__ = $(QuoteNode(call_method_sym)),
             __dotcall_getproperty__ = $(QuoteNode(dotcall_getproperty)),
             __module__ = @__MODULE__
         )
 
-        @inline function Base.getproperty(a::$_Type_esc, f::Symbol)
+        @inline function Base.getproperty(a::TTT, f::Symbol) where {TTT <: $_escaped_Type}
+            hasproperty(private_properties, f) && return getfield(private_properties, f)
             addfunc(func::Function) = (args...) -> ($_callmethod)(a, func, args...)
             addfunc(not_a_func) = not_a_func
-            hasproperty(private_properties, f) && return getfield(private_properties, f)
             hasproperty(FuncMap, f) && return addfunc(getproperty(FuncMap, f))
-
             $getfieldcode
         end
 
-        function Base.getproperty(t::Type{$_Type_esc}, f::Symbol)
+        function Base.getproperty(t::Type{TTT}, f::Symbol) where {TTT <: $_escaped_Type}
             hasproperty(private_properties, f) && return getfield(private_properties, f)
             return getfield(t, f)
         end
 
-        function Base.propertynames(a::$_Type_esc, private::Bool = false)
-            fields = parentmodule($_Type_esc) === private_properties.__module__ ? fieldnames($_Type_esc) : ()
+        function Base.propertynames(a::TTT, private::Bool = false) where {TTT <: $_escaped_Type}
+            fields = parentmodule($_escaped_Type) === private_properties.__module__ ? fieldnames($_escaped_Type) : ()
             pnames = (fields..., keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...)
             return private ? (pnames..., keys(private_properties)...) : pnames
         end
 
-        function Base.propertynames(::Type{$_Type_esc}, private::Bool = false)
+        function Base.propertynames(::Type{TTT}, private::Bool = false) where {TTT <: $_escaped_Type}
             return private ?
-                (fieldnames(typeof($_Type_esc))..., keys(private_properties)...) :
-                fieldnames(typeof($_Type_esc))
+                (fieldnames(typeof($_escaped_Type))..., keys(private_properties)...) :
+                fieldnames(typeof($_escaped_Type))
         end
 
         import DotCall: __add_dynamic
-        function DotCall.__add_dynamic(::Type{$_Type_esc}, f::Symbol, val)
-            # TODO: probably want to prohibit clobbering
-            return DYNAMIC_PROPERTIES[f] = val
+        function DotCall.__add_dynamic(::Type{TTT}, f::Symbol, val) where {TTT <: $_escaped_Type}
+            return DYNAMIC_PROPERTIES[f] = val # TODO: probably want to prohibit clobbering
         end
     end
 end
+
+# call getfield, or a  user-supplied function
+function _emit_getfield_code(_getproperty, _escaped_Type)
+    _getproperty !== :getfield && return :($(esc(_getproperty))(a, f))
+    return quote
+        hasfield($_escaped_Type, f) && return getfield(a, f)
+        haskey(DYNAMIC_PROPERTIES, f) && return addfunc(DYNAMIC_PROPERTIES[f])
+        return throw(FieldError(typeof(a), f))
+    end
+end
+
 
 """
     @dotcallify(T, (f1, f2, alias = othermod.f); callmethod=nothing, getproperty=getfield)
@@ -324,31 +325,40 @@ end
 
 # _Type is Symbol or UnionAll, possibly other types as well
 function _prep_dotcallify(_Type, args...)
-    argd = _parse_dotcall_args(args)
-    argd isa Expr && return argd # Found a syntax error
+    (success, argd) = _parse_dotcall_args(args)
+    success || return argd # Found a syntax error
     return _dotcallify(_Type; functup = argd[:functup], callmethod = argd[:callmethod], _getproperty = argd[:getproperty])
 end
+
+_fail(x) = (false, x)
 
 # Return a dictionary containing the parsed arguments or else code that throws an exception.
 function _parse_dotcall_args(args)
     argd = Dict{Symbol, Any}()
+
+    # Set defaults. These will be overwritten if passed in args.
     argd[:functup] = :(())
+
+    # By default each property is mapped separately to a function.
     argd[:callmethod] = nothing
+
+    # By default, getproperty dispatches to getfield
     argd[:getproperty] = :getfield
+
     for arg in args
         if _is_tuple(arg)
             argd[:functup] = arg
         elseif _is_assignment(arg)
-            length(arg.args) == 2 || return :(throw(DotCallSyntaxException("@dotcallify: Bad assignment")))
+            length(arg.args) == 2 || return _fail(:(throw(DotCallSyntaxException("@dotcallify: Bad assignment"))))
             (sym, rhs) = (arg.args...,)
-            _is_symbol(sym) || return :(throw(DotCallSyntaxException("@dotcallify: LHS is not a symbol")))
-            haskey(argd, sym) || return :(throw(DotCallSyntaxException(LazyString("@dotcallify: Invalid keyword ", $sym))))
+            _is_symbol(sym) || return _fail(:(throw(DotCallSyntaxException("@dotcallify: LHS is not a symbol"))))
+            haskey(argd, sym) || return _fail(:(throw(DotCallSyntaxException(LazyString("@dotcallify: Invalid keyword ", $sym)))))
             argd[sym] = rhs
         else
-            return :(throw(DotCallSyntaxException(LazyString("@dotcallify: Invalid argument ", $arg))))
+            return _fail(:(throw(DotCallSyntaxException(LazyString("@dotcallify: Invalid argument ", $arg)))))
         end
     end
-    return argd
+    return (true, argd) # success
 end
 
 
