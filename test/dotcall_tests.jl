@@ -84,8 +84,8 @@ end
     @test_throws MethodError fieldnames(z)
 end
 
-@testset "dotcallified_properties" begin
-    props = dotcallified_properties(MyA)
+@testset "dotcall_properties" begin
+    props = dotcall_properties(MyA)
     @test props.sx == MyAs.sx
     @test props.x == MyAs.x
     @test props.cf == MyAs.cf
@@ -94,7 +94,7 @@ end
     @test isa(props.mycos, Function)
     @test length(props) == 6
 
-    @test_throws DotCall.NotDotCallifiedException dotcallified_properties(Int)
+    @test_throws DotCall.NotDotCallifiedException dotcall_properties(Int)
     @test_throws DotCall.AlreadyDotCallifiedException @dotcallify MyA (sx, x)
     @test whichmodule(MyA) == MyAs
     @test_throws DotCall.NotDotCallifiedException whichmodule(Float64)

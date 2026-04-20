@@ -1,69 +1,50 @@
-using Printf
+import DotCall
 using BenchmarkTools
+using Test
+using Printf
 
-# @testset "bench" begin
-#     y2 = MyA(3.0)
-#     y2.sx(3)
-#     tusual = @belapsed(MyAs.sx($y2, 3))
-#     tdotcall = @belapsed($y2.sx(3))
-#     @show tusual, tdotcall
-# end
+basedir = joinpath(dirname(dirname(pathof(DotCall))), "test")
+tstmods = joinpath.(basedir, ["MyAs", "MyBs", "MyCs"])
+for mod in tstmods
+    mod in LOAD_PATH ||  push!(LOAD_PATH, mod)
+end
 
-# TODO: Just use BenchmarkTools here
-@testset "bench2" begin
-    println("Benchmark tests...")
+using MyAs
+using MyBs
+using MyCs
 
-    y2 = MyA(3.0)
-
-    f_dotcall = (_=nothing) -> [y2.sx(i) for i in 1:100];
-    f_usual = (_=nothing) -> [MyAs.sx(y2, i) for i in 1:100];
+@testset "benchmark test" begin
     _pr(t) = @sprintf("%.3g", t)
 
-    local t_dotcall
-    local t_usual
+    y = MyA(2)
+    sx_dot(y, n) = sum((i,) -> y.sx(i), 1:n)
+    sx_std(y, n) = sum((i,) -> MyAs.sx(y, i), 1:n)
 
-    f_dotcall()
-    f_usual()
-    _ = @elapsed foreach(f_dotcall, 1:10)
-    _ = @elapsed foreach(f_usual, 1:10)
+    N = 10^3
+#    println("Timing sx_dot ...")
+    time_sx_dot = @belapsed $sx_dot($y, $N)
+#    println("Timing sx_std ...")
+    time_sx_std = @belapsed $sx_std($y, $N)
+    @show _pr(time_sx_dot)
+    @show _pr(time_sx_std)
+    time_ratio_sx = time_sx_dot / time_sx_std
+    @show _pr(time_ratio_sx)
+    @test time_ratio_sx < 1.1
+    @test time_ratio_sx > 0.9
 
-    n = 10^6
-    try
-        GC.enable(false)
-        GC.gc()
-        t_usual = @elapsed foreach(f_usual, 1:n)
-        GC.gc()
-        t_dotcall = @elapsed foreach(f_dotcall, 1:n)
-    finally
-        GC.enable(true)
-    end
+    # TODO: don't use expensive fp for this.
+    sin_dot(y, n) = sum((i,) -> y.sin(), 1:n)
+    sin_std(y, n) = sum((i,) -> MyAs.sin(y), 1:n)
 
-    err = (t_dotcall - t_usual) / t_dotcall
-    println("Roll your own")
-    println("bench: t_dotcall = $(_pr(t_dotcall)), t_usual = $(_pr(t_usual))")
-    println("bench: (t_dotcall - t_usual) / t_dotcall = $(_pr(err))")
-    @test abs(err) < 0.2
-
-    try # reverse order
-        GC.enable(false)
-        GC.gc()
-        t_dotcall = @elapsed foreach(f_dotcall, 1:n)
-        GC.gc()
-        t_usual = @elapsed foreach(f_usual, 1:n)
-    finally
-        GC.enable(true)
-    end
-
-    err = (t_dotcall - t_usual) / t_dotcall
-    println("bench: t_dotcall = $(_pr(t_dotcall)), t_usual = $(_pr(t_usual))")
-    println("bench: (t_dotcall - t_usual) / t_dotcall = $(_pr(err))")
-    @test abs(err) < 0.2
-
-    t_dotcall = @belapsed $f_dotcall() # foreach(f_dotcall, 1:n)
-    t_usual = @belapsed $f_usual() #foreach(f_usual, 1:n)
-    err = (t_dotcall - t_usual) / t_dotcall
-    println("@belapsed")
-    println("bench: t_dotcall = $(_pr(t_dotcall)), t_usual = $(_pr(t_usual))")
-    println("bench: (t_dotcall - t_usual) / t_dotcall = $(_pr(err))")
-    @test abs(err) < 0.2
-end
+    N = 2
+#    println("Timing sin_dot ...")
+    time_sin_dot = @belapsed $sin_dot($y, $N)
+#    println("Timing sin_std ...")
+    time_sin_std = @belapsed $sin_std($y, $N)
+    @show _pr(time_sin_dot)
+    @show _pr(time_sin_std)
+    time_ratio_sin = time_sin_dot / time_sin_std
+    @show _pr(time_ratio_sin)
+    @test time_ratio_sin < 1.1
+    @test time_ratio_sin > 0.9
+end # testset

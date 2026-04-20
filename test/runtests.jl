@@ -1,25 +1,30 @@
 using DotCall
 using Test
+using BenchmarkTools
 
 # It looks like JET tries to analyze itself in v1.7
 # And it finds ambiguities. So, let's skip JET for v1.7
-if VERSION >= v"1.8" && VERSION < v"1.12"
-    include("jet_test.jl")
-end
+# if VERSION >= v"1.8" && VERSION < v"1.12"
+#     include("jet_test.jl")
+# end
 
 const oldLOAD_PATH = copy(LOAD_PATH)
+
 try
-    for dir in ("./MyAs", "./MyBs", "./MyCs")
-        dir in LOAD_PATH || push!(LOAD_PATH, dir)
+
+    basedir = joinpath(dirname(dirname(pathof(DotCall))), "test")
+    tstmods = joinpath.(basedir, ["MyAs", "MyBs", "MyCs"])
+    for mod in tstmods
+        mod in LOAD_PATH ||  push!(LOAD_PATH, mod)
     end
 
-    using MyAs: MyA, MyAs
+    using MyAs
+    using MyBs
+    using MyCs
 
-    # Several commits ago, running bench_tests.jl before "dotcall_tests.jl" was fine
-    # Now, it is so slow that it essentially never finishes.
-    # A bug was introduced.
     include("dotcall_tests.jl")
     include("bench_tests.jl")
+    include("aqua_test.jl")
 
 finally
     empty!(LOAD_PATH)

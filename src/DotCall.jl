@@ -4,7 +4,7 @@
 - `@dotcallify(T, (f, g, alias = otherf); callmethod=nothing, getproperty=getfield)`
   makes `obj.f(args...)` call `ff(obj, args...)` (or `callmethod(obj, f, args...)` if given).
 
-- `add_dotcalls(T, ...)` extends the property set; `dotcallified_properties(T)` inspects it.
+- `add_dotcalls(T, ...)` extends the property set; `dotcall_properties(T)` inspects it.
 
 - `whichmodule(T)` shows where `@dotcallify` ran; `__add_dynamic` adds runtime properties.
 
@@ -15,7 +15,7 @@ module DotCall
 function __add_dynamic end
 
 export @dotcallify, add_dotcalls, is_dotcallified,
-    dotcallified_properties, whichmodule,
+    dotcall_properties, whichmodule,
     DotCallSyntaxException,
     NotDotCallifiedException,
     AlreadyDotCallifiedException
@@ -94,7 +94,7 @@ function _dotcallify(_Type; functup = :(()), callmethod = nothing, _getproperty 
     # Build a NamedTuple like (f=f, g=g, ....)
     # FuncMap: per-type constant NamedTuple mapping property Symbols to entries.
     # Entries may be Functions or values; getproperty wraps Functions via callmethod, returns values as-is.
-    # Keys(FuncMap) are the dotcallified properties; used by propertynames(obj) and dotcallified_properties(T).
+    # Keys(FuncMap) are the dotcallified properties; used by propertynames(obj) and dotcall_properties(T).
     # FuncMap is not mutated at runtime; add_dotcalls regenerates this binding to extend it.
     # Distinct from DYNAMIC_PROPERTIES, which holds runtime-added entries.
     push!(
@@ -281,7 +281,7 @@ true
 julia> DotCall.whichmodule(a)
 Main.Amod
 
-julia> DotCall.dotcallified_properties(a)
+julia> DotCall.dotcall_properties(a)
 (w = Main.Amod.w, z = Main.Amod.z)
 ```
 
@@ -314,7 +314,7 @@ Return `true` if `@dotcallify` has been applied to `T`.
 
 This checks if the property `__dotcall_list__` is defined for `T`.
 
-See [@ref(dotcallified_properties)]
+See [@ref(dotcall_properties)]
 """
 is_dotcallified(::Type{T}) where {T} = :__dotcall_list__ in propertynames(T, true)
 
@@ -373,7 +373,7 @@ Returns the pairs that were actually added (in `(name, funcname)` form).
 
 # Examples
 ```julia-repl
-julia> dotcallified_properties(MyA)
+julia> dotcall_properties(MyA)
 (sx = MyAs.sx, x = MyAs.x, sin = sin, y = 3, mycos = MyAs.var"#1#3"())
 
 julia> add_dotcalls(MyA, (:x, :sx, :cf))
@@ -417,7 +417,7 @@ function _un_dotcall(::Type{DottedT}) where {DottedT}
 end
 
 """
-    dotcallified_properties(::Type{T}) -> NamedTuple
+    dotcall_properties(::Type{T}) -> NamedTuple
 
 Return the `NamedTuple` mapping property names to the functions or values registered by `@dotcallify`.
 
@@ -426,10 +426,12 @@ Typically, the entries in the `NamedTuple` are of the form `func = func`.
 This means that `obj.func(args...)` dispatches to `func(obj, args...)`.
 If, however, the entry is of the form `name = func`, then `obj.name(args...)` dispatches to `func(obj, args...)`.
 """
-function dotcallified_properties(::Type{T}) where {T}
+function dotcall_properties(::Type{T}) where {T}
     is_dotcallified(T) || throw(NotDotCallifiedException(T))
     return T.__dotcall_list__
 end
+
+@deprecate dotcallified_properties(x) dotcall_properties(x)
 
 """
     whichmodule(::Type{T}) -> Module

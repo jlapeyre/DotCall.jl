@@ -107,7 +107,7 @@ add_dotcalls(T, (:h, :(k = othermod.k)))
 
 - Introspection
 ```julia
-dotcallified_properties(T)  # NamedTuple of registered properties → functions/values
+dotcall_properties(T)  # NamedTuple of registered properties → functions/values
 whichmodule(T)              # Module where @dotcallify was invoked
 is_dotcallified(T)          # Bool
 ```
@@ -124,7 +124,7 @@ mygetproperty(t::T, s::Symbol) = getfield(t, s)  # example passthrough
   - `@dotcallify(T, (f1, f2, name = func); callmethod=nothing, getproperty=getfield)`
   - `add_dotcalls(::Type{T}, dotcalllist)` — extend the registered properties.
   - `is_dotcallified(::Type{T}) -> Bool`
-  - `dotcallified_properties(::Type{T}) -> NamedTuple`
+  - `dotcall_properties(::Type{T}) -> NamedTuple`
   - `whichmodule(::Type{T}) -> Module`
 - Exceptions
   - `DotCallSyntaxException`
