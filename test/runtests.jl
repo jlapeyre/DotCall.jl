@@ -13,7 +13,8 @@ const oldLOAD_PATH = copy(LOAD_PATH)
 try
 
     basedir = joinpath(dirname(dirname(pathof(DotCall))), "test")
-    tstmods = joinpath.(basedir, ["MyAs", "MyBs", "MyCs"])
+#    tstmods = joinpath.(basedir, ["MyAs", "MyBs", "MyCs"])
+    tstmods = joinpath.(basedir, ["test_modules"])
     for mod in tstmods
         mod in LOAD_PATH ||  push!(LOAD_PATH, mod)
     end
