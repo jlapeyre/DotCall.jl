@@ -78,8 +78,8 @@ end
                                        :__dotcall_callmethod__, :__dotcall_getproperty__, :__module__)
     @test fieldnames(MyA) == (:data,)
     z = MyA(4.1)
-    @test propertynames(z) == (:data, :sx, :x, :sin, :y, :mycos, :cf, :dyn)
-    @test propertynames(z, true) == (:data, :sx, :x, :sin, :y, :mycos, :cf, :dyn,
+    @test propertynames(z) == (:data, :sx, :x, :sin, :sum, :y, :mycos, :cf, :dyn)
+    @test propertynames(z, true) == (:data, :sx, :x, :sin, :sum, :y, :mycos, :cf, :dyn,
                                   :__dotcall_list__, :__dotcall_list__expr, :__dotcall_callmethod__, :__dotcall_getproperty__, :__module__)
     @test_throws MethodError fieldnames(z)
 end
@@ -92,7 +92,7 @@ end
     @test props.y == 3
     @test props.sin == Base.sin
     @test isa(props.mycos, Function)
-    @test length(props) == 6
+    @test length(props) == 7
 
     @test_throws DotCall.NotDotCallifiedException dotcall_properties(Int)
     @test_throws DotCall.AlreadyDotCallifiedException @dotcallify MyA (sx, x)

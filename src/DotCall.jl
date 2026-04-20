@@ -157,7 +157,6 @@ Does:
  g(4)  # calls addto!(a, MyBs.sx, 4)
 ```
 """
-
 function _emit_getproperty_code(
         _escaped_Type,  # Type to dotcallify
         unesc_pairs,
@@ -174,7 +173,7 @@ function _emit_getproperty_code(
         # Expose FuncMap for introspection: T.__dotcall_list__ === FuncMap.
         # Stored raw pairs in __dotcall_list__expr support add_dotcalls regeneration.
         # __dotcall_callmethod__ and __dotcall_getproperty__ record original keywords.
-        const private_properties = (
+        const private_prop = (
             __dotcall_list__ = FuncMap,
             __dotcall_list__expr = $(QuoteNode(unesc_pairs)),
             __dotcall_callmethod__ = $(QuoteNode(call_method_sym)),
@@ -183,27 +182,28 @@ function _emit_getproperty_code(
         )
 
         @inline function Base.getproperty(a::TTT, f::Symbol) where {TTT <: $_escaped_Type}
-            hasproperty(private_properties, f) && return getfield(private_properties, f)
+            ((success, field) = _try_getfield(private_prop, f))[1] && return field
             addfunc(func::Function) = (args...) -> ($_callmethod)(a, func, args...)
             addfunc(not_a_func) = not_a_func
-            hasproperty(FuncMap, f) && return addfunc(getproperty(FuncMap, f))
+            (success, field) = _try_getfield(FuncMap, f)
+            success && return addfunc(field)
             $getfieldcode
         end
 
-        function Base.getproperty(t::Type{TTT}, f::Symbol) where {TTT <: $_escaped_Type}
-            hasproperty(private_properties, f) && return getfield(private_properties, f)
-            return getfield(t, f)
+        @inline function Base.getproperty(t::Type{TTT}, f::Symbol) where {TTT <: $_escaped_Type}
+            (success, field) = _try_getfield(private_prop, f)
+            return success ? field : getfield(t, f)
         end
 
-        function Base.propertynames(a::TTT, private::Bool = false) where {TTT <: $_escaped_Type}
-            fields = parentmodule($_escaped_Type) === private_properties.__module__ ? fieldnames($_escaped_Type) : ()
+        @inline function Base.propertynames(a::TTT, private::Bool = false) where {TTT <: $_escaped_Type}
+            fields = parentmodule($_escaped_Type) === private_prop.__module__ ? fieldnames($_escaped_Type) : ()
             pnames = (fields..., keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...)
-            return private ? (pnames..., keys(private_properties)...) : pnames
+            return private ? (pnames..., keys(private_prop)...) : pnames
         end
 
-        function Base.propertynames(::Type{TTT}, private::Bool = false) where {TTT <: $_escaped_Type}
+        @inline function Base.propertynames(::Type{TTT}, private::Bool = false) where {TTT <: $_escaped_Type}
             return private ?
-                (fieldnames(typeof($_escaped_Type))..., keys(private_properties)...) :
+                (fieldnames(typeof($_escaped_Type))..., keys(private_prop)...) :
                 fieldnames(typeof($_escaped_Type))
         end
 
@@ -224,6 +224,10 @@ function _emit_getfield_code(_getproperty, _escaped_Type)
     end
 end
 
+# Try to get the field name, and indicate success or failure
+function _try_getfield(obj, name)
+    return hasfield(typeof(obj), name) ? (true, getfield(obj, name)) : (false, nothing)
+end
 
 """
     @dotcallify(T, (f1, f2, alias = othermod.f); callmethod=nothing, getproperty=getfield)
