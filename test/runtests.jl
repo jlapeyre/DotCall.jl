@@ -19,12 +19,11 @@ try
     using MyAs
     using MyBs
     using MyCs
-    include("bench_tests.jl")
     include("dotcall_tests.jl")
     include("aqua_test.jl")
+    include("bench_tests.jl")
+
 finally
     empty!(LOAD_PATH)
     copy!(LOAD_PATH, oldLOAD_PATH)
 end
-
-include("aqua_test.jl")
