@@ -151,3 +151,23 @@ end
     end
     @test !is_dotcallified(NotDotcallified)
 end
+
+module QualifiedCallmethod
+using DotCall: @dotcallify
+module H
+cm(obj, f, args...) = (:cm, f(obj, args...))
+end
+struct E
+    x::Int
+end
+@dotcallify E callmethod = H.cm (f,)
+f(e::E) = e.x
+g(e::E, y) = e.x + y
+end # module QualifiedCallmethod
+
+@testset "qualified callmethod (P3)" begin
+    E = QualifiedCallmethod.E
+    @test E(3).f() == (:cm, 3)
+    @test add_dotcalls(E, (:g,)) == [(:g, :g)]
+    @test E(3).g(4) == (:cm, 7)
+end

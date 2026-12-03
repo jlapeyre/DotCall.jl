@@ -39,7 +39,7 @@ The evidence is the failing load on that Julia version, recorded here.
       `dotcall_tests.jl` also fail on < 1.12, but the run currently stops before reaching them; see T6.)
 - [x] **P2** Julia 1.7: package fails to load: `UndefVarError: @lazy_str not defined`
       (confirmed on 1.7.3). `lazy"..."`/`LazyString` need Julia 1.8. Fix: plain `string(...)`.
-- [ ] **P3** `@dotcallify T callmethod=Mod.f (...)` → `MethodError` at macro expansion
+- [x] **P3** `@dotcallify T callmethod=Mod.f (...)` → `MethodError` at macro expansion
       (`call_method_sym::Union{Symbol,Nothing}` in `_emit_getproperty_code`).
 - [x] **P4** `@dotcallify 3 (f,)` → internal `MethodError` (`is_dotcallified(::Int64)`) instead
       of `DotCallSyntaxException`. Check `_T isa Type` in the macro.

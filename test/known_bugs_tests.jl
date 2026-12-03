@@ -33,27 +33,6 @@ struct NotDotcallified  # Never dotcallified, so the macro reaches argument pars
 end
 end # module KB_Fixture
 
-@testset "P3: callmethod=Mod.f" begin
-    ok, val = attempt(
-        () -> begin
-            @eval module KB_P3
-            using DotCall: @dotcallify
-            module H
-            cm(obj, f, args...) = (:cm, f(obj, args...))
-            end
-            struct E
-                x::Int
-            end
-            @dotcallify E callmethod = H.cm (f,)
-            f(e::E) = e.x
-            end # module KB_P3
-            @eval KB_P3.E(3).f()
-        end
-    )
-    @test !ok && val isa MethodError && val.f === DotCall._emit_getproperty_code  # BUG:
-    @test_broken ok && val == (:cm, 3)
-end
-
 # README Quickstart example 3. The tuple `(inc)` should be `(inc,)`.
 # Kept verbatim from README.md; the fix for P5 changes the README and replaces this
 # test with one that runs the README's code.

@@ -162,7 +162,7 @@ function _emit_getproperty_code(
         call_method_def::Union{Expr, Symbol},
         dotcall_getproperty,
         _callmethod,
-        call_method_sym::Union{Symbol, Nothing},
+        call_method_sym,  # Symbol, Expr (e.g. `Mod.f`), or nothing
         getfieldcode,
     )
     return quote
