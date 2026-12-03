@@ -77,7 +77,7 @@ The evidence is the failing load on that Julia version, recorded here.
         If exact comparison proves fragile on some Julia version, compare instruction counts or fall back to `code_typed`.
 - [ ] **T2** Make test sets independent (`"properties"` relies on `:cf`/`:dyn` added earlier).
 - [x] **T3** Delete `test/jet_test.jl`; remove JET comments from `runtests.jl`.
-- [ ] **T4** Keep only `test/Project.toml` (with compat bounds); remove `[extras]`/`[targets]` and the
+- [x] **T4** Keep only `test/Project.toml` (with compat bounds); remove `[extras]`/`[targets]` and the
       `Aqua`/`Test` compat entries from root `Project.toml`.
 - [x] **T5** Remove the duplicated `LOAD_PATH` setup in `bench_tests.jl`.
 - [x] **T6** `"MyAs return types"`: 9 `@allocated(...) == 0` checks failed on 1.7, 1.10, 1.11 (16–32 bytes).
