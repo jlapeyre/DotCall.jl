@@ -20,12 +20,23 @@ The evidence is the failing load on that Julia version, recorded here.
 
 ---
 
+## Test-suite status (before fixes, 2026-12-02)
+
+| Julia | Full suite | Notes |
+|---|---|---|
+| 1.7.3 | fails to load | P2 |
+| 1.10.12, 1.11.9 | fails | T6 stops the run; P1 would fail next |
+| 1.12.7, 1.13.4 | passes | |
+
+`test/known_bugs_tests.jl` runs first and gives the expected result (current behavior passes, desired behavior Broken) on 1.10–1.13.
+
 ## v0.2.1: patch release (no behavior change on Julia ≥ 1.12, no decisions needed)
 
 ### Bugs
 - [ ] **P1** On Julia < 1.12, a missing property throws `UndefVarError: FieldError not defined`
       (confirmed on 1.10.12, 1.11.9). Fix: helper that throws `FieldError` if defined,
-      otherwise `ErrorException`. Tests accept either.
+      otherwise `ErrorException`. Tests accept either. (The existing `@test_throws FieldError` tests in
+      `dotcall_tests.jl` also fail on < 1.12, but the run currently stops before reaching them; see T6.)
 - [ ] **P2** Julia 1.7: package fails to load: `UndefVarError: @lazy_str not defined`
       (confirmed on 1.7.3). `lazy"..."`/`LazyString` need Julia 1.8. Fix: plain `string(...)`.
 - [ ] **P3** `@dotcallify T callmethod=Mod.f (...)` → `MethodError` at macro expansion
@@ -34,6 +45,9 @@ The evidence is the failing load on that Julia version, recorded here.
       of `DotCallSyntaxException`. Check `_T isa Type` in the macro.
 - [ ] **P5** README Quickstart example 3: `@dotcallify C callmethod=addto! (inc)` fails
       (`(inc)` is not a tuple). Fix to `(inc,)`. Test: run the README Quickstart code.
+- [ ] **P6** Invalid `@dotcallify` arguments are spliced unquoted into the error message, so they
+      are *evaluated*: `@dotcallify T foo=bar (f,)` → `UndefVarError: foo`, `@dotcallify T notatuple`
+      → `UndefVarError: notatuple`, never `DotCallSyntaxException`. Fix: `QuoteNode` in `_parse_dotcall_args`.
 
 ### Documentation
 - [ ] **D1** README: remove JET badge and "includes Aqua and JET checks".
@@ -59,6 +73,9 @@ The evidence is the failing load on that Julia version, recorded here.
 - [ ] **T4** Keep only `test/Project.toml` (with compat bounds); remove `[extras]`/`[targets]` and the
       `Aqua`/`Test` compat entries from root `Project.toml`.
 - [ ] **T5** Remove the duplicated `LOAD_PATH` setup in `bench_tests.jl`.
+- [ ] **T6** `"MyAs return types"`: 9 `@allocated(...) == 0` checks fail on 1.10 and 1.11 (16–32 bytes).
+      This is the test harness, not DotCall: in warmed-up functions the same calls allocate 0 on 1.10.
+      Measure inside a function after a warm-up call (overlaps with T1).
 
 ### CI / housekeeping
 - [ ] **H1** CI: `actions/checkout@v4`, `julia-actions/setup-julia@v2`, `julia-actions/cache@v2`.

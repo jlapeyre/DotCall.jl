@@ -8,6 +8,10 @@ using BenchmarkTools
 #     include("jet_test.jl")
 # end
 
+# Run first: it uses no shared fixtures, and other test sets currently error on
+# some Julia versions (e.g. P1), which would stop the run before this file.
+include("known_bugs_tests.jl")
+
 const oldLOAD_PATH = copy(LOAD_PATH)
 
 try
