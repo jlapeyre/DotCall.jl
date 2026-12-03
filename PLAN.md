@@ -79,7 +79,7 @@ The evidence is the failing load on that Julia version, recorded here.
 - [x] **T3** Delete `test/jet_test.jl`; remove JET comments from `runtests.jl`.
 - [ ] **T4** Keep only `test/Project.toml` (with compat bounds); remove `[extras]`/`[targets]` and the
       `Aqua`/`Test` compat entries from root `Project.toml`.
-- [ ] **T5** Remove the duplicated `LOAD_PATH` setup in `bench_tests.jl`.
+- [x] **T5** Remove the duplicated `LOAD_PATH` setup in `bench_tests.jl`.
 - [x] **T6** `"MyAs return types"`: 9 `@allocated(...) == 0` checks failed on 1.7, 1.10, 1.11 (16–32 bytes).
       Cause: `@allocated` run inside `@test` boxes non-cached results (Float64, tuples) on Julia ≤ 1.11.
       DotCall itself allocates 0. Fixed by measuring in a separate function specialized on `f` and the argument types.

@@ -3,13 +3,7 @@ using BenchmarkTools
 using Test
 using Printf
 
-try
-    basedir
-catch
-    basedir = joinpath(dirname(dirname(pathof(DotCall))), "test")
-    test_mods = joinpath.(basedir, "test_modules")
-    test_mods in LOAD_PATH ||  push!(LOAD_PATH, test_mods)
-end
+include("test_modules_path.jl")
 
 using MyAs
 

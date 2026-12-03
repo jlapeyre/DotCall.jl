@@ -2,18 +2,13 @@ using DotCall
 using Test
 using BenchmarkTools
 
-# Run first: it uses no shared fixtures, and other test sets currently error on
-# some Julia versions (e.g. P1), which would stop the run before this file.
+# Run first: it uses no shared fixtures, so a failure elsewhere can't stop it.
 include("known_bugs_tests.jl")
 
 const oldLOAD_PATH = copy(LOAD_PATH)
 
 try
-    basedir = joinpath(dirname(dirname(pathof(DotCall))), "test")
-    tstmods = joinpath.(basedir, ["test_modules"])
-    for mod in tstmods
-        mod in LOAD_PATH ||  push!(LOAD_PATH, mod)
-    end
+    include("test_modules_path.jl")
     using MyAs
     using MyBs
     using MyCs
