@@ -66,8 +66,13 @@ The evidence is the failing load on that Julia version, recorded here.
       when an entry is `name = expr`.
 
 ### Tests
-- [ ] **T1** Benchmarks opt-in (`DOTCALL_BENCH=true`). By default check zero overhead with
-      `@inferred`, `@allocated == 0`, and `@code_typed` comparison. (Ratio 0.753 vs floor 0.7 seen locally: flaky.)
+- [ ] **T1** Benchmarks opt-in (`DOTCALL_BENCH=true`); their 0.7–1.2 ratio bounds are flaky (0.753 seen locally)
+      and too loose to check the invariant. Default checks of zero overhead:
+      - `@inferred`, and zero allocations measured in a specialized function (as done in T6);
+      - compiled-code comparison: `code_llvm` of a dot-call (e.g. `y.sx(4)`) equals that of the direct call
+        (`MyAs.sx(y, 4)`) after normalizing names, SSA numbering, attributes and addresses.
+        Cover the default callmethod, a custom `callmethod`, a custom `getproperty`, field access, and value properties.
+        If exact comparison proves fragile on some Julia version, compare instruction counts or fall back to `code_typed`.
 - [ ] **T2** Make test sets independent (`"properties"` relies on `:cf`/`:dyn` added earlier).
 - [ ] **T3** Delete `test/jet_test.jl`; remove JET comments from `runtests.jl`.
 - [ ] **T4** Keep only `test/Project.toml` (with compat bounds); remove `[extras]`/`[targets]` and the
