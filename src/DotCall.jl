@@ -308,6 +308,7 @@ julia> DotCall.dotcall_properties(a)
 """
 macro dotcallify(T, args...)
     _T = Core.eval(__module__, T)
+    _T isa Type || return _syntax_error("@dotcallify: ", T, " is not a type")
     isabstracttype(_T) && return :(
         throw(
             DotCallSyntaxException(

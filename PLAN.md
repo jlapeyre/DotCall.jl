@@ -41,7 +41,7 @@ The evidence is the failing load on that Julia version, recorded here.
       (confirmed on 1.7.3). `lazy"..."`/`LazyString` need Julia 1.8. Fix: plain `string(...)`.
 - [ ] **P3** `@dotcallify T callmethod=Mod.f (...)` → `MethodError` at macro expansion
       (`call_method_sym::Union{Symbol,Nothing}` in `_emit_getproperty_code`).
-- [ ] **P4** `@dotcallify 3 (f,)` → internal `MethodError` (`is_dotcallified(::Int64)`) instead
+- [x] **P4** `@dotcallify 3 (f,)` → internal `MethodError` (`is_dotcallified(::Int64)`) instead
       of `DotCallSyntaxException`. Check `_T isa Type` in the macro.
 - [ ] **P5** README Quickstart example 3: `@dotcallify C callmethod=addto! (inc)` fails
       (`(inc)` is not a tuple). Fix to `(inc,)`. Test: run the README Quickstart code.

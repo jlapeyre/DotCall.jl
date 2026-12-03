@@ -54,12 +54,6 @@ end # module KB_Fixture
     @test_broken ok && val == (:cm, 3)
 end
 
-@testset "P4: @dotcallify on a non-type" begin
-    ok, err = attempt(() -> @eval @dotcallify 3 (f,))
-    @test !ok && err isa MethodError && err.f === DotCall.is_dotcallified  # BUG:
-    @test_broken !ok && err isa DotCallSyntaxException
-end
-
 # README Quickstart example 3. The tuple `(inc)` should be `(inc,)`.
 # Kept verbatim from README.md; the fix for P5 changes the README and replaces this
 # test with one that runs the README's code.

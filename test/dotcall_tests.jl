@@ -131,12 +131,14 @@ struct NotDotcallified  # Never dotcallified, so `@dotcallify` reaches argument 
 end
 
 # Invalid arguments are reported as written, not evaluated.
-@testset "invalid macro arguments (P6)" begin
+@testset "invalid macro arguments (P4, P6)" begin
     for (code, msg) in [
             (:(@dotcallify NotDotcallified foo = bar (f,)), "@dotcallify: Invalid keyword foo"),
             (:(@dotcallify NotDotcallified notatuple), "@dotcallify: Invalid argument notatuple"),
             (:(@dotcallify NotDotcallified (f,) extra.thing), "@dotcallify: Invalid argument extra.thing"),
             (:(@dotcallify NotDotcallified 3), "@dotcallify: Invalid argument 3"),
+            (:(@dotcallify 3 (f,)), "@dotcallify: 3 is not a type"),                  # P4
+            (:(@dotcallify NotDotcallified(1) (f,)), "@dotcallify: NotDotcallified(1) is not a type"),  # P4
         ]
         err = try
             eval(code)
