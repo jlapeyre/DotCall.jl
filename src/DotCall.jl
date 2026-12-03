@@ -170,17 +170,17 @@ function _emit_getproperty_code(
         )
 
         @inline function Base.getproperty(a::TTT, f::Symbol) where {TTT <: $_escaped_Type}
-            ((success, field) = _try_getfield(private_prop, f))[1] && return field
+            # Check `hasfield` directly: with a constant `f` it folds, so the result type is
+            # exact. (A `(success, value)` tuple was not folded on Julia 1.10; see P8.)
+            hasfield(typeof(private_prop), f) && return getfield(private_prop, f)
             addfunc(func::Function) = (args...) -> ($_callmethod)(a, func, args...)
             addfunc(not_a_func) = not_a_func
-            (success, field) = _try_getfield(FuncMap, f)
-            success && return addfunc(field)
+            hasfield(typeof(FuncMap), f) && return addfunc(getfield(FuncMap, f))
             $getfieldcode
         end
 
         @inline function Base.getproperty(t::Type{TTT}, f::Symbol) where {TTT <: $_escaped_Type}
-            (success, field) = _try_getfield(private_prop, f)
-            return success ? field : getfield(t, f)
+            return hasfield(typeof(private_prop), f) ? getfield(private_prop, f) : getfield(t, f)
         end
 
         @inline function Base.propertynames(a::TTT, private::Bool = false) where {TTT <: $_escaped_Type}
@@ -222,10 +222,6 @@ end
     end
 end
 
-# Try to get the field name, and indicate success or failure
-function _try_getfield(obj, name)
-    return hasfield(typeof(obj), name) ? (true, getfield(obj, name)) : (false, nothing)
-end
 
 """
     @dotcallify T [callmethod=cm] [getproperty=gp] (f1, f2, name = func, ...)

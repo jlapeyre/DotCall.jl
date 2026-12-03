@@ -50,7 +50,7 @@ The evidence is the failing load on that Julia version, recorded here.
       → `UndefVarError: notatuple`, never `DotCallSyntaxException`. Fix: `QuoteNode` in `_parse_dotcall_args`.
 - [x] **P7** `DotCallSyntaxException` has no `showerror`; it displays as `DotCallSyntaxException("...")`,
       unlike the other two exceptions. Add one that prints the message.
-- [ ] **P8** Julia 1.10 only: with a custom `getproperty`, properties infer as `Union{Nothing, ...}`
+- [x] **P8** Julia 1.10 only: with a custom `getproperty`, properties infer as `Union{Nothing, ...}`
       (`w.data` → `Union{Nothing, Int64}`), so the compiled code differs from the direct call (zero-overhead
       invariant broken). Found by T1. Cause: the generated `getproperty` looks names up with
       `_try_getfield`, which returns a `(success, value)` tuple; 1.10 doesn't fold it. Fix: check

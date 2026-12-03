@@ -38,22 +38,27 @@ const ZERO_OVERHEAD_CASES = [
     ("custom getproperty, field w.data", MyC{Int}, w -> w.data, w -> getfield(w, :data)),
 ]
 
-# Known to differ (bug P8 in PLAN.md): with a custom getproperty, Julia 1.10 infers
-# `Union{Nothing, ...}` for properties, so the compiled code is not the same.
-const P8_BROKEN = v"1.10" <= VERSION < v"1.11" ?
-    ("custom getproperty, w.f(3)", "custom getproperty, field w.data") : ()
-
 @testset "zero overhead: compiled code" begin
     coverage = Base.JLOptions().code_coverage != 0
     for (desc, T, dot, direct) in ZERO_OVERHEAD_CASES
         @testset "$desc" begin
             if coverage
                 @test_skip normalized_llvm(dot, T) == normalized_llvm(direct, T)
-            elseif desc in P8_BROKEN
-                @test_broken normalized_llvm(dot, T) == normalized_llvm(direct, T)
             else
                 @test normalized_llvm(dot, T) == normalized_llvm(direct, T)
             end
+        end
+    end
+end
+
+# Property lookups infer a concrete type. (P8: with a custom getproperty, Julia 1.10
+# inferred `Union{Nothing, ...}`.)
+@testset "property inference" begin
+    for (T, names) in [(MyA{Float64}, (:data, :sx, :x, :y, :mycos)), (MyB{Int}, (:data, :sx)), (MyC{Int}, (:data, :f))]
+        for name in names
+            getter = @eval obj -> obj.$name  # the name must be a literal, as in `obj.data`
+            rt = Base.return_types(getter, (T,))
+            @test length(rt) == 1 && isconcretetype(rt[1])
         end
     end
 end
