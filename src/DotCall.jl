@@ -72,7 +72,6 @@ function _parse_dotcall_properties(prop_func_tuple)
             isa(ex, Symbol) ? (ex, ex) :
             _is_head(ex, :(=)) ? (ex.args[1], ex.args[2]) :
             return nothing
-
         push!(_named_tup_pairs, ((esc(prop)), (esc(func))))
         push!(_unesc_named_tup_pairs, (prop, func))
     end
