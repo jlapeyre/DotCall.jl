@@ -1,3 +1,6 @@
+# The exception `getfield` throws for a missing field.
+const NoPropertyError = isdefined(Core, :FieldError) ? Core.FieldError : ErrorException
+
 @testset "MyAs return types" begin
     assert_rt = (f, T, args...) -> begin
         @test (@inferred f(args...)) isa T
@@ -40,7 +43,7 @@ end
     @test MyAs.sx(y, 4) == 7
     @test y.mycos() == cos(y.data)
     @test y.y == 3
-    @test_throws FieldError y.cf
+    @test_throws NoPropertyError y.cf
     result = add_dotcalls(MyA, (:x, :sx, :cf))
     @test result == [(:cf, :cf)]
     result2 = add_dotcalls(MyA, (:x, :sx, :cf))
@@ -49,7 +52,7 @@ end
     @test y.cf() == 1
 
     t = MyA(1)
-    @test_throws FieldError t.not_a_property
+    @test_throws NoPropertyError t.not_a_property
 
     DotCall.__add_dynamic(MyA, :dyn, a -> 99)
     y = MyA(0)
@@ -99,4 +102,14 @@ end
     @test whichmodule(MyA) == MyAs
     @test_throws DotCall.NotDotCallifiedException whichmodule(Float64)
     @test_throws DotCall.DotCallSyntaxException @dotcallify Int 3
+end
+
+@testset "missing property (P1)" begin
+    a = MyA(1)
+    @test_throws NoPropertyError a.nope
+    # Same exception type and message as `getfield` gives for a missing field.
+    e_dot = try a.nope catch e; e end
+    e_get = try getfield(a, :nope) catch e; e end
+    @test typeof(e_dot) === typeof(e_get)
+    @test sprint(showerror, e_dot) == sprint(showerror, e_get)
 end

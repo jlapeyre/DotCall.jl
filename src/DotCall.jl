@@ -219,7 +219,17 @@ function _emit_getfield_code(_getproperty, _escaped_Type)
     return quote
         hasfield($_escaped_Type, f) && return getfield(a, f)
         haskey(DYNAMIC_PROPERTIES, f) && return addfunc(DYNAMIC_PROPERTIES[f])
-        return throw(FieldError(typeof(a), f))
+        return _throw_no_property(typeof(a), f)
+    end
+end
+
+# Throw the same exception `getfield` throws for a missing field:
+# `FieldError` on Julia ≥ 1.12, where it exists, otherwise `ErrorException`.
+@noinline function _throw_no_property(::Type{T}, f::Symbol) where {T}
+    @static if isdefined(Core, :FieldError)
+        throw(FieldError(T, f))
+    else
+        throw(ErrorException(string("type ", nameof(T), " has no field ", f)))
     end
 end
 

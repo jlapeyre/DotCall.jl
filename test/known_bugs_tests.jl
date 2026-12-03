@@ -33,16 +33,6 @@ struct NotDotcallified  # Never dotcallified, so the macro reaches argument pars
 end
 end # module KB_Fixture
 
-@testset "P1: missing property on Julia < 1.12" begin
-    ok, err = attempt(() -> KB_Fixture.F(1).nope)
-    if VERSION < v"1.12"
-        @test !ok && err isa UndefVarError && err.var === :FieldError  # BUG:
-        @test_broken !ok && err isa ErrorException
-    else
-        @test !ok && err isa FieldError  # Correct; no bug on these versions.
-    end
-end
-
 @testset "P3: callmethod=Mod.f" begin
     ok, val = attempt(
         () -> begin

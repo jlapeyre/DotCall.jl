@@ -33,7 +33,7 @@ The evidence is the failing load on that Julia version, recorded here.
 ## v0.2.1: patch release (no behavior change on Julia ≥ 1.12, no decisions needed)
 
 ### Bugs
-- [ ] **P1** On Julia < 1.12, a missing property throws `UndefVarError: FieldError not defined`
+- [x] **P1** On Julia < 1.12, a missing property throws `UndefVarError: FieldError not defined`
       (confirmed on 1.10.12, 1.11.9). Fix: helper that throws `FieldError` if defined,
       otherwise `ErrorException`. Tests accept either. (The existing `@test_throws FieldError` tests in
       `dotcall_tests.jl` also fail on < 1.12, but the run currently stops before reaching them; see T6.)
@@ -82,7 +82,7 @@ The evidence is the failing load on that Julia version, recorded here.
 - [ ] **H2** `examples/benchmark_dotcall.jl`: `LOAD_PATH` points to `test/MyAs` etc. (nonexistent) → `test/test_modules`.
 - [ ] **H3** `examples/base_dotcall.jl` uses `DotCall.@dotcallify` without loading DotCall.
 - [ ] **H4** Delete `examples/BaseDotCall.old.jl` and `examples/extensions/#IterToolsDot.jl#`.
-- [ ] **H5** Commit or revert the stray whitespace change in `src/DotCall.jl`.
+- [x] **H5** Commit or revert the stray whitespace change in `src/DotCall.jl`. (committed)
 
 ### Release
 - [ ] **R1** Run the tests on julia-1.7, 1.10, 1.11, 1.12, 1.13. Bump version to 0.2.1.
