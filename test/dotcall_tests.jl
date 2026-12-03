@@ -1,11 +1,23 @@
 # The exception `getfield` throws for a missing field.
 const NoPropertyError = isdefined(Core, :FieldError) ? Core.FieldError : ErrorException
 
+# Bytes allocated by `f(args...)`, measured after a warm-up call. This must be a
+# separate function, specialized on `f` and the argument types: measured inside
+# `@test`, Julia 1.7-1.11 count 16-32 bytes for boxing the result, which is
+# test overhead, not DotCall (T6).
+@noinline function allocated_after_warmup(f::F, args::Vararg{Any, N}) where {F, N}
+    f(args...)
+    return @allocated f(args...)
+end
+
+# Check that `f(args...)` infers a return type `<: T` and does not allocate.
+function assert_rt(f::F, ::Type{T}, args::Vararg{Any, N}) where {F, T, N}
+    @test (@inferred f(args...)) isa T
+    @test allocated_after_warmup(f, args...) == 0
+    return nothing
+end
+
 @testset "MyAs return types" begin
-    assert_rt = (f, T, args...) -> begin
-        @test (@inferred f(args...)) isa T
-        @test (@allocated f(args...)) == 0
-    end
 
     # MyAs Int
 

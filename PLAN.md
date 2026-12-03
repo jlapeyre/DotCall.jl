@@ -20,15 +20,15 @@ The evidence is the failing load on that Julia version, recorded here.
 
 ---
 
-## Test-suite status (before fixes, 2026-12-02)
+## Test-suite status
 
-| Julia | Full suite | Notes |
+| Julia | Before fixes (2026-12-02) | After P1, P2, T6 |
 |---|---|---|
-| 1.7.3 | fails to load | P2 |
-| 1.10.12, 1.11.9 | fails | T6 stops the run; P1 would fail next |
-| 1.12.7, 1.13.4 | passes | |
+| 1.7.3 | fails to load (P2) | passes |
+| 1.10.12, 1.11.9 | fails (T6, then P1) | passes |
+| 1.12.7, 1.13.4 | passes | passes |
 
-`test/known_bugs_tests.jl` runs first and gives the expected result (current behavior passes, desired behavior Broken) on 1.10–1.13.
+`test/known_bugs_tests.jl` runs first and gives the expected result (current behavior passes, desired behavior Broken).
 
 ## v0.2.1: patch release (no behavior change on Julia ≥ 1.12, no decisions needed)
 
@@ -73,9 +73,9 @@ The evidence is the failing load on that Julia version, recorded here.
 - [ ] **T4** Keep only `test/Project.toml` (with compat bounds); remove `[extras]`/`[targets]` and the
       `Aqua`/`Test` compat entries from root `Project.toml`.
 - [ ] **T5** Remove the duplicated `LOAD_PATH` setup in `bench_tests.jl`.
-- [ ] **T6** `"MyAs return types"`: 9 `@allocated(...) == 0` checks fail on 1.10 and 1.11 (16–32 bytes).
-      This is the test harness, not DotCall: in warmed-up functions the same calls allocate 0 on 1.10.
-      Measure inside a function after a warm-up call (overlaps with T1).
+- [x] **T6** `"MyAs return types"`: 9 `@allocated(...) == 0` checks failed on 1.7, 1.10, 1.11 (16–32 bytes).
+      Cause: `@allocated` run inside `@test` boxes non-cached results (Float64, tuples) on Julia ≤ 1.11.
+      DotCall itself allocates 0. Fixed by measuring in a separate function specialized on `f` and the argument types.
 
 ### CI / housekeeping
 - [ ] **H1** CI: `actions/checkout@v4`, `julia-actions/setup-julia@v2`, `julia-actions/cache@v2`.
