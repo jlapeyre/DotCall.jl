@@ -20,4 +20,9 @@ function attempt(f)
     end
 end
 
-# No known bugs are pinned at the moment.
+
+@testset "P7: DotCallSyntaxException has no showerror" begin
+    shown = sprint(showerror, DotCallSyntaxException("@dotcallify: Invalid argument x"))
+    @test shown == "DotCallSyntaxException(\"@dotcallify: Invalid argument x\")"  # BUG:
+    @test_broken shown == "DotCallSyntaxException: @dotcallify: Invalid argument x"
+end
