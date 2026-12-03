@@ -41,7 +41,7 @@ struct NotDotCallifiedException <: Exception
 end
 
 function Base.showerror(io::IO, e::NotDotCallifiedException)
-    return print(io, lazy"Type $(e.type) is not DotCallified.")
+    return print(io, "Type ", e.type, " is not DotCallified.")
 end
 
 """
@@ -55,7 +55,7 @@ struct AlreadyDotCallifiedException <: Exception
 end
 
 function Base.showerror(io::IO, e::AlreadyDotCallifiedException)
-    return print(io, lazy"Type $(e.type) is already DotCallified. This can only be done once.")
+    return print(io, "Type ", e.type, " is already DotCallified. This can only be done once.")
 end
 
 @inline _is_symbol(ex) = isa(ex, Symbol)
@@ -311,7 +311,7 @@ macro dotcallify(T, args...)
     isabstracttype(_T) && return :(
         throw(
             DotCallSyntaxException(
-                LazyString("@dotcallify: cannot dotcallify abstract type ", $_T)
+                string("@dotcallify: cannot dotcallify abstract type ", $_T)
             )
         )
     )
@@ -365,10 +365,10 @@ function _parse_dotcall_args(args)
             length(arg.args) == 2 || return _fail(:(throw(DotCallSyntaxException("@dotcallify: Bad assignment"))))
             (sym, rhs) = (arg.args...,)
             _is_symbol(sym) || return _fail(:(throw(DotCallSyntaxException("@dotcallify: LHS is not a symbol"))))
-            haskey(argd, sym) || return _fail(:(throw(DotCallSyntaxException(LazyString("@dotcallify: Invalid keyword ", $sym)))))
+            haskey(argd, sym) || return _fail(:(throw(DotCallSyntaxException(string("@dotcallify: Invalid keyword ", $sym)))))
             argd[sym] = rhs
         else
-            return _fail(:(throw(DotCallSyntaxException(LazyString("@dotcallify: Invalid argument ", $arg)))))
+            return _fail(:(throw(DotCallSyntaxException(string("@dotcallify: Invalid argument ", $arg)))))
         end
     end
     return (true, argd) # success

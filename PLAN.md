@@ -1,7 +1,7 @@
 # DotCall development plan
 
 Work items are done one at a time, one commit each (or a small group of commits).
-Mark items `[x]` when done and add the commit hash.
+Mark items `[x]` when done. Commit messages name the item ID, so `git log --grep=P1` finds them.
 Item IDs (P1, B1, ...) are used in test set names and commit messages.
 
 ## Conventions for bugs
@@ -37,7 +37,7 @@ The evidence is the failing load on that Julia version, recorded here.
       (confirmed on 1.10.12, 1.11.9). Fix: helper that throws `FieldError` if defined,
       otherwise `ErrorException`. Tests accept either. (The existing `@test_throws FieldError` tests in
       `dotcall_tests.jl` also fail on < 1.12, but the run currently stops before reaching them; see T6.)
-- [ ] **P2** Julia 1.7: package fails to load: `UndefVarError: @lazy_str not defined`
+- [x] **P2** Julia 1.7: package fails to load: `UndefVarError: @lazy_str not defined`
       (confirmed on 1.7.3). `lazy"..."`/`LazyString` need Julia 1.8. Fix: plain `string(...)`.
 - [ ] **P3** `@dotcallify T callmethod=Mod.f (...)` → `MethodError` at macro expansion
       (`call_method_sym::Union{Symbol,Nothing}` in `_emit_getproperty_code`).
