@@ -1,0 +1,99 @@
+# DotCall development plan
+
+Work items are done one at a time, one commit each (or a small group of commits).
+Mark items `[x]` when done and add the commit hash.
+Item IDs (P1, B1, ...) are used in test set names and commit messages.
+
+## Conventions for bugs
+
+1. First commit: add a test in `test/known_bugs_tests.jl` that shows the bug, in a
+   test set named after its ID, e.g. `@testset "P3: callmethod=Mod.f" begin ... end`. It contains:
+   - a test that pins the current wrong behavior exactly (e.g. `@test_throws MethodError ...`),
+   - `@test_broken <desired behavior>`.
+   Code that fails at macro expansion is wrapped in `@eval` so the failure happens at test time.
+2. Fix commit: delete the "current behavior" test, change `@test_broken` to `@test`, and
+   move the test set to the regular test files. `@test_broken` reports "Unexpected Pass"
+   (an error) once the bug is fixed, so a fix can't go in without updating the test.
+
+Bugs that stop the package loading (P2 on Julia 1.7) can't be tested in the suite.
+The evidence is the failing load on that Julia version, recorded here.
+
+---
+
+## v0.2.1: patch release (no behavior change on Julia ≥ 1.12, no decisions needed)
+
+### Bugs
+- [ ] **P1** On Julia < 1.12, a missing property throws `UndefVarError: FieldError not defined`
+      (confirmed on 1.10.12, 1.11.9). Fix: helper that throws `FieldError` if defined,
+      otherwise `ErrorException`. Tests accept either.
+- [ ] **P2** Julia 1.7: package fails to load: `UndefVarError: @lazy_str not defined`
+      (confirmed on 1.7.3). `lazy"..."`/`LazyString` need Julia 1.8. Fix: plain `string(...)`.
+- [ ] **P3** `@dotcallify T callmethod=Mod.f (...)` → `MethodError` at macro expansion
+      (`call_method_sym::Union{Symbol,Nothing}` in `_emit_getproperty_code`).
+- [ ] **P4** `@dotcallify 3 (f,)` → internal `MethodError` (`is_dotcallified(::Int64)`) instead
+      of `DotCallSyntaxException`. Check `_T isa Type` in the macro.
+- [ ] **P5** README Quickstart example 3: `@dotcallify C callmethod=addto! (inc)` fails
+      (`(inc)` is not a tuple). Fix to `(inc,)`. Test: run the README Quickstart code.
+
+### Documentation
+- [ ] **D1** README: remove JET badge and "includes Aqua and JET checks".
+- [ ] **D2** README: "Only concrete types" → "not abstract types; parametric types like `MyA` work".
+- [ ] **D3** README: add a limitations section: `add_dotcalls` and world age (a property
+      added inside a function can't be called later in that same function); `add_dotcalls`
+      can't be used at a package's top level (precompilation); `struct` and `@dotcallify`
+      can't be in one top-level `begin` block; `@dotcallify` on Base types is type piracy.
+- [ ] **D4** `@dotcallify` docstring: the example calls `whichmodule(a)` / `dotcall_properties(a)` on an
+      instance (MethodError); should pass the type. Remove the claim that the
+      `@dotcallify(T, (f,); callmethod=..., getproperty=...)` form works (it is a syntax error; see decision X3).
+- [ ] **D5** Module docstring: typo `ff(obj, args...)`; don't advertise `__add_dynamic`.
+- [ ] **D6** `_emit_getproperty_code` docstring describes nonexistent `_as_property`; code uses `addfunc`.
+- [ ] **D7** `is_dotcallified` docstring: broken `[@ref(dotcall_properties)]`.
+- [ ] **D8** `add_dotcalls` docstring: return type is not `Vector{Tuple{Symbol,Symbol}}`
+      when an entry is `name = expr`.
+
+### Tests
+- [ ] **T1** Benchmarks opt-in (`DOTCALL_BENCH=true`). By default check zero overhead with
+      `@inferred`, `@allocated == 0`, and `@code_typed` comparison. (Ratio 0.753 vs floor 0.7 seen locally: flaky.)
+- [ ] **T2** Make test sets independent (`"properties"` relies on `:cf`/`:dyn` added earlier).
+- [ ] **T3** Delete `test/jet_test.jl`; remove JET comments from `runtests.jl`.
+- [ ] **T4** Keep only `test/Project.toml` (with compat bounds); remove `[extras]`/`[targets]` and the
+      `Aqua`/`Test` compat entries from root `Project.toml`.
+- [ ] **T5** Remove the duplicated `LOAD_PATH` setup in `bench_tests.jl`.
+
+### CI / housekeeping
+- [ ] **H1** CI: `actions/checkout@v4`, `julia-actions/setup-julia@v2`, `julia-actions/cache@v2`.
+- [ ] **H2** `examples/benchmark_dotcall.jl`: `LOAD_PATH` points to `test/MyAs` etc. (nonexistent) → `test/test_modules`.
+- [ ] **H3** `examples/base_dotcall.jl` uses `DotCall.@dotcallify` without loading DotCall.
+- [ ] **H4** Delete `examples/BaseDotCall.old.jl` and `examples/extensions/#IterToolsDot.jl#`.
+- [ ] **H5** Commit or revert the stray whitespace change in `src/DotCall.jl`.
+
+### Release
+- [ ] **R1** Run the tests on julia-1.7, 1.10, 1.11, 1.12, 1.13. Bump version to 0.2.1. Register (TagBot tags).
+
+---
+
+## v0.3.0: behavior changes with an obvious fix
+
+- [ ] **B1** `propertynames(P{Int})` → `(:var, :body)`; `propertynames(A)` → DataType fields.
+      Uses `typeof($T)` instead of `typeof(t)`. (Goes away if X2 is adopted.)
+- [ ] **B2** `add_dotcalls` erases properties added with `__add_dynamic`
+      (`_un_dotcall` deletes the method; a new empty `Dict` is created).
+- [ ] **B3** The generated code runs `import DotCall: __add_dynamic` in the user's module (leaks a name; not needed).
+
+---
+
+## Decisions (not scheduled)
+
+- **X1** Minimum Julia: keep 1.7 or raise to 1.10 (LTS)? CI matrix: drop Windows x86?
+- **X2** Store type metadata in an internal `_dotcall_meta(T)` function instead of methods of
+      `getproperty`/`propertynames` on `Type{<:T}`. Probably causes fewer invalidations (measure
+      first); removes `obj.__module__` etc. on instances.
+- **X3** Support the `@dotcallify(T, (f,); callmethod=...)` keyword form?
+- **X4** `__add_dynamic`: make it public (`add_dynamic!`)? Allow overwriting a name? Should it work
+      when a custom `getproperty` is given?
+- **X5** `propertynames(obj)` omits the struct's fields when `@dotcallify` ran in a different module
+      from the type, but `getproperty` still returns them. Intended?
+- **X6** `add_dotcalls`: generate only the new methods instead of deleting and re-evaluating all of them?
+- **X7** Support `struct` + `@dotcallify` in one block (avoid `Core.eval` at macro expansion)?
+- **X8** Documenter.jl site with doctests?
+- **X9** Which untracked example files to commit; keep `EXAMPLE.md` (it modifies Base)?
