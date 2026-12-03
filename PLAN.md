@@ -76,7 +76,7 @@ The evidence is the failing load on that Julia version, recorded here.
         Cover the default callmethod, a custom `callmethod`, a custom `getproperty`, field access, and value properties.
         If exact comparison proves fragile on some Julia version, compare instruction counts or fall back to `code_typed`.
 - [ ] **T2** Make test sets independent (`"properties"` relies on `:cf`/`:dyn` added earlier).
-- [ ] **T3** Delete `test/jet_test.jl`; remove JET comments from `runtests.jl`.
+- [x] **T3** Delete `test/jet_test.jl`; remove JET comments from `runtests.jl`.
 - [ ] **T4** Keep only `test/Project.toml` (with compat bounds); remove `[extras]`/`[targets]` and the
       `Aqua`/`Test` compat entries from root `Project.toml`.
 - [ ] **T5** Remove the duplicated `LOAD_PATH` setup in `bench_tests.jl`.

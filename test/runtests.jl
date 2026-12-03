@@ -2,12 +2,6 @@ using DotCall
 using Test
 using BenchmarkTools
 
-# It looks like JET tries to analyze itself in v1.7
-# And it finds ambiguities. So, let's skip JET for v1.7
-# if VERSION >= v"1.8" && VERSION < v"1.12"
-#     include("jet_test.jl")
-# end
-
 # Run first: it uses no shared fixtures, and other test sets currently error on
 # some Julia versions (e.g. P1), which would stop the run before this file.
 include("known_bugs_tests.jl")
