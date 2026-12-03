@@ -58,13 +58,13 @@ The evidence is the failing load on that Julia version, recorded here.
       added inside a function can't be called later in that same function); `add_dotcalls`
       can't be used at a package's top level (precompilation); `struct` and `@dotcallify`
       can't be in one top-level `begin` block; `@dotcallify` on Base types is type piracy.
-- [ ] **D4** `@dotcallify` docstring: the example calls `whichmodule(a)` / `dotcall_properties(a)` on an
+- [x] **D4** `@dotcallify` docstring: the example calls `whichmodule(a)` / `dotcall_properties(a)` on an
       instance (MethodError); should pass the type. Remove the claim that the
       `@dotcallify(T, (f,); callmethod=..., getproperty=...)` form works (it is a syntax error; see decision X3).
-- [ ] **D5** Module docstring: typo `ff(obj, args...)`; don't advertise `__add_dynamic`.
-- [ ] **D6** `_emit_getproperty_code` docstring describes nonexistent `_as_property`; code uses `addfunc`.
-- [ ] **D7** `is_dotcallified` docstring: broken `[@ref(dotcall_properties)]`.
-- [ ] **D8** `add_dotcalls` docstring: return type is not `Vector{Tuple{Symbol,Symbol}}`
+- [x] **D5** Module docstring: typo `ff(obj, args...)`; don't advertise `__add_dynamic`.
+- [x] **D6** `_emit_getproperty_code` docstring describes nonexistent `_as_property`; code uses `addfunc`.
+- [x] **D7** `is_dotcallified` docstring: broken `[@ref(dotcall_properties)]`.
+- [x] **D8** `add_dotcalls` docstring: return type is not `Vector{Tuple{Symbol,Symbol}}`
       when an entry is `name = expr`.
 
 ### Tests

@@ -1,14 +1,11 @@
 """
-`DotCall` — zero-overhead dot-call dispatch for user types.
+`DotCall`: zero-overhead dot-call syntax for user types.
 
-- `@dotcallify(T, (f, g, alias = otherf); callmethod=nothing, getproperty=getfield)`
-  makes `obj.f(args...)` call `ff(obj, args...)` (or `callmethod(obj, f, args...)` if given).
-
-- `add_dotcalls(T, ...)` extends the property set; `dotcall_properties(T)` inspects it.
-
-- `whichmodule(T)` shows where `@dotcallify` ran; `__add_dynamic` adds runtime properties.
-
-- Defines `Base.getproperty`/`propertynames` specialized on `T`; internal helpers are underscored.
+- `@dotcallify T (f, g, alias = otherf)` makes `obj.f(args...)` call `f(obj, args...)`.
+  With `callmethod=cm`, it calls `cm(obj, f, args...)` instead.
+- `add_dotcalls(T, ...)` adds properties later; `dotcall_properties(T)` lists them.
+- `is_dotcallified(T)` and `whichmodule(T)` inspect a type.
+- `@dotcallify` defines `Base.getproperty` and `Base.propertynames` methods specialized on `T`.
 """
 module DotCall
 
@@ -138,27 +135,15 @@ function _dotcallify(_Type; functup = :(()), callmethod = nothing, _getproperty 
 end
 
 """
-The following line
-```
-_as_property(f::Function) = (args...) -> (_callmethod_ref)(a, f, args...)
-```
-Does:
-- It defines a method for _as_property when given a Function f.
-- It returns a new anonymous function (a closure) that takes varargs args....
-- That returned function, when invoked, calls _callmethod_ref(a, f, args...), i.e.:
-  - binds the instance a from the surrounding scope,
-  - uses the callmethod adapter _callmethod_ref,
-  - forwards the caller’s arguments to f via that adapter.
-- It captures a and _callmethod_ref lexically; it does not call f at definition time.
-- Net effect: adapt a stored function into a property value that behaves like obj.f(args...) with custom callmethod.
+Return the code `@dotcallify` generates for a type, apart from `FuncMap`:
 
-# Example
-```
- _callmethod_ref = addto!
- a = MyB(3)
- g = _as_property(MyBs.sx)
- g(4)  # calls addto!(a, MyBs.sx, 4)
-```
+- `getproperty(obj, name)`, which checks in order: DotCall's private properties,
+  `FuncMap`, then `getfieldcode` (fields, dynamic properties, or a user `getproperty`).
+  A `Function` entry `func` is returned as the closure
+  `(args...) -> callmethod(obj, func, args...)`; any other entry is returned as is.
+  With a constant property name all of this is resolved at compile time.
+- `getproperty(T, name)` for the private properties, and `propertynames` for instances and the type.
+- A method of `DotCall.__add_dynamic` for adding properties at run time.
 """
 function _emit_getproperty_code(
         _escaped_Type,  # Type to dotcallify
@@ -243,37 +228,31 @@ function _try_getfield(obj, name)
 end
 
 """
-    @dotcallify(T, (f1, f2, alias = othermod.f); callmethod=nothing, getproperty=getfield)
+    @dotcallify T [callmethod=cm] [getproperty=gp] (f1, f2, name = func, ...)
 
-Enable zero-overhead `obj.f(args...)` calls for a set of functions on instances of `T`
+Enable zero-overhead `obj.f(args...)` calls for a set of functions on instances of `T`.
 
+`obj.f(args...)` dispatches to `f(obj, args...)`.
 
-E.g., `obj.f(args...)` dispatches to `f(obj, args...)`.
-
-- Functions: each entry is `:name` or `:(name = func)`. `name` becomes the property.
-  If `func` is not callable, it is returned as a value (not called). E.g. `@dotcallify MyStruct (y=3,)`.
-  Callable objects meant to be called must be wrapped in a function.
-- Keywords:
+- Properties: each entry is `f` or `name = func`. `name` becomes the property.
+  If `func` is not a `Function`, it is returned as a value (not called). E.g. `@dotcallify MyStruct (y = 3,)`.
+  Callable objects that are not `Function`s must be wrapped in a function to be called.
+- Keywords, before or after the tuple:
   - `callmethod`: if given, `obj.f(args...)` becomes `callmethod(obj, f, args...)`.
-  - `getproperty`: handler used to resolve non-dotcall properties (default uses `getfield`
-    with an extra lookup for dynamically added properties).
-- Notes: Must be called after defining `T`; functions can be defined later.
-  Writes `Base.getproperty`/`Base.propertynames` methods specialized on `T`.
-  May be called only once per `T`.
+  - `getproperty`: function called as `getproperty(obj, name)` for names that are not
+    registered properties. The default uses `getfield`, with a further lookup for
+    dynamically added properties.
+- Notes: Must be called after defining `T`, and not in the same top-level `begin` block;
+  the functions can be defined later. Defines `Base.getproperty` and `Base.propertynames`
+  methods specialized on `T`. May be called only once per `T`; use [`add_dotcalls`](@ref) to add more.
 
-If an element of the `Tuple` is an assignment `sym = func`, then `sym` is the property
-that will call `func`. `sym` must be a simple identifier (a symbol). `func` is not
+In an entry `name = func`, `name` must be a symbol. `func` is not
 required to be a symbol. For example `myf = Base._unexportedf`.
 
-`getproperty` must be a function. If given, it is called rather than `getfield`, when looking up a
-property that is not on the list of functions. This can be useful if you want further
-specialized behavior of `getproperty`.
+`T` must not be an abstract type. A parametric type such as `MyA` covers all its
+instances `MyA{Int}`, `MyA{Float64}`, ....
 
-`T` must be a concrete type (abstract types are not supported).
-
-# Examples:
-
-* Use within a module
+# Examples
 
 ```julia
 module Amod
@@ -290,24 +269,24 @@ z(a::A, x, y) = a.x + y + x
 end # module
 ```
 ```julia-repl
+julia> import DotCall
+
 julia> a = Amod.A(3);
 
 julia> Amod.w(a, 4) == a.w(4) == 7
 true
 
-julia> DotCall.whichmodule(a)
+julia> DotCall.whichmodule(Amod.A)
 Main.Amod
 
-julia> DotCall.dotcall_properties(a)
+julia> DotCall.dotcall_properties(Amod.A)
 (w = Main.Amod.w, z = Main.Amod.z)
 ```
 
-* The following two calls have the same effect.
-
+With `callmethod`, every call goes through one function:
 ```julia
-@dotcallify(Type_to_dotcallify, (f1, f2, ...))
-
-@dotcallify(Type_to_dotcallify, (f1, f2, ...); callmethod=nothing, getproperty=getfield)
+@dotcallify Circuit callmethod=addgate! (x, cx)
+# circ.cx(0, 1) calls addgate!(circ, cx, 0, 1)
 ```
 """
 macro dotcallify(T, args...)
@@ -330,9 +309,7 @@ end
 
 Return `true` if `@dotcallify` has been applied to `T`.
 
-This checks if the property `__dotcall_list__` is defined for `T`.
-
-See [@ref(dotcall_properties)]
+See also [`dotcall_properties`](@ref).
 """
 is_dotcallified(::Type{T}) where {T} = :__dotcall_list__ in propertynames(T, true)
 
@@ -385,25 +362,32 @@ end
 
 
 """
-    add_dotcalls(::Type{T}, dotcalllist) -> Vector{Tuple{Symbol,Symbol}}
+    add_dotcalls(::Type{T}, dotcalllist) -> Vector{<:Tuple}
 
 Add more dot-callable properties to a type `T` that was already dotcallified.
 
-`dotcalllist` is an iterable of `Symbol` or pairs `:(name = func)`.
-Existing entries are left unchanged.
-Returns the pairs that were actually added (in `(name, funcname)` form).
+`dotcalllist` is an iterable of `Symbol`s or expressions `:(name = func)`.
+Names that are already registered are left unchanged.
+Return the entries that were added, as `(name, func)` tuples, where `func` is a
+`Symbol` or an expression.
+
+`add_dotcalls` evaluates new method definitions in the module where `@dotcallify` was
+called. So:
+- new properties can't be called later in the same function that called `add_dotcalls`
+  (they are newer than the running code); call them from top level or with `Base.invokelatest`.
+- it can't be called while a package is being precompiled; use it in scripts and at the REPL.
 
 # Examples
 ```julia-repl
 julia> dotcall_properties(MyA)
-(sx = MyAs.sx, x = MyAs.x, sin = sin, y = 3, mycos = MyAs.var"#1#3"())
+(sx = MyAs.sx, x = MyAs.x, sin = sin, sum = sum, y = 3, mycos = MyAs.var"#1#2"())
 
 julia> add_dotcalls(MyA, (:x, :sx, :cf))
 1-element Vector{Tuple{Symbol, Symbol}}:
  (:cf, :cf)
 
 julia> add_dotcalls(MyA, (:x, :sx, :cf))
-Tuple{Symbol,Symbol}[]
+Tuple{Symbol, Symbol}[]
 ```
 """
 function add_dotcalls(::Type{DottedT}, dotcalllist) where {DottedT}
