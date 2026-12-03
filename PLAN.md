@@ -89,7 +89,9 @@ The evidence is the failing load on that Julia version, recorded here.
 ### CI / housekeeping
 - [x] **H1** CI: `actions/checkout@v7`, `julia-actions/setup-julia@v2`, `julia-actions/cache@v3`, `codecov/codecov-action@v7`.
       Not setup-julia v3: it errors on x86_64 Julia on Apple Silicon macOS, which the matrix requests (macOS-latest, x64). See X1.
-- [ ] **H2** `examples/benchmark_dotcall.jl`: `LOAD_PATH` points to `test/MyAs` etc. (nonexistent) → `test/test_modules`.
+- [x] **H2** `examples/benchmark_dotcall.jl`: `LOAD_PATH` pointed to `test/MyAs` etc. (nonexistent); now uses
+      `test/test_modules_path.jl`. Removed `run_dotcall_checks`, an old copy of the tests that can't work inside a
+      function (`add_dotcalls` world age); the test suite covers it.
 - [ ] **H3** `examples/base_dotcall.jl` uses `DotCall.@dotcallify` without loading DotCall.
 - [ ] **H4** Delete `examples/BaseDotCall.old.jl` and `examples/extensions/#IterToolsDot.jl#`.
 - [x] **H5** Commit or revert the stray whitespace change in `src/DotCall.jl`. (committed)

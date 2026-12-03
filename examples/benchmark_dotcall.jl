@@ -2,13 +2,9 @@ using Printf
 using BenchmarkTools
 import DotCall
 
-basedir = joinpath(dirname(dirname(pathof(DotCall))), "test")
-tstmods = joinpath.(basedir, ["MyAs", "MyBs", "MyCs"])
-for mod in tstmods
-    mod in LOAD_PATH ||  push!(LOAD_PATH, mod)
-end
+# The test fixture modules MyAs, MyBs, MyCs
+include(joinpath(dirname(dirname(pathof(DotCall))), "test", "test_modules_path.jl"))
 
-using Test
 using DotCall
 
 println("Loading module MyAs")
@@ -19,47 +15,6 @@ using MyBs: MyB, addto!, MyBs
 
 println("Loading module MyCs")
 using MyCs: MyC, MyCs
-
-function run_dotcall_checks()
-@testset "DotCall.jl" begin
-    y = MyA(3)
-    @test y.sx(4) == 7
-    @test MyAs.sx(y, 4) == 7
-    @test y.mycos() == cos(y.data)
-    @test y.y == 3
-    @test_throws FieldError y.cf
-    result = add_dotcalls(MyA, (:x, :sx, :cf))
-    @test result == [(:cf, :cf)]
-    result2 = add_dotcalls(MyA, (:x, :sx, :cf))
-    @test isempty(result2)
-    @test eltype(result2) <: Tuple{Symbol, Symbol}
-    @test y.cf() == 1
-
-    t = MyA(1)
-    @test_throws FieldError t.not_a_property
-
-    DotCall.__add_dynamic(MyA, :dyn, a -> 99)
-    y = MyA(0)
-    @test y.dyn() == 99
-    @test :dyn in propertynames(y)
-
-
-    z = MyB(3)
-    result = z.sx(4)
-    @test result == (:addto!, 7)
-    @test MyBs.addto!(z, MyBs.sx, 4) == (:addto!, 7)
-
-#    using MyCs: MyC, MyCs
-    w = MyC(10)
-    @test w.f(3) == 13
-    @test w.f(3) == MyCs.f(w, 3)
-    @test w.data == 10
-
-    @test_throws DotCall.DotCallSyntaxException DotCall.@dotcallify AbstractVector (map = (v, f) -> map(f, v),)
-    @test_throws ArgumentError @dotcallify Int (f, g, 1, 2)
-end
-
-end
 
 function run_benchmarks()
     println("Running benchmarks")
@@ -129,4 +84,6 @@ function run_benchmarks()
 #    @assert abs(err) < 0.2
 end
 
-#run_benchmarks()
+# Compare a loop of dot-calls with the same loop of direct calls.
+# Run with: julia --project examples/benchmark_dotcall.jl
+run_benchmarks()
