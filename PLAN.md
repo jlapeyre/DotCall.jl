@@ -50,6 +50,11 @@ The evidence is the failing load on that Julia version, recorded here.
       → `UndefVarError: notatuple`, never `DotCallSyntaxException`. Fix: `QuoteNode` in `_parse_dotcall_args`.
 - [x] **P7** `DotCallSyntaxException` has no `showerror`; it displays as `DotCallSyntaxException("...")`,
       unlike the other two exceptions. Add one that prints the message.
+- [ ] **P8** Julia 1.10 only: with a custom `getproperty`, properties infer as `Union{Nothing, ...}`
+      (`w.data` → `Union{Nothing, Int64}`), so the compiled code differs from the direct call (zero-overhead
+      invariant broken). Found by T1. Cause: the generated `getproperty` looks names up with
+      `_try_getfield`, which returns a `(success, value)` tuple; 1.10 doesn't fold it. Fix: check
+      `hasfield` directly (hand-written copies infer exactly on 1.10 and 1.11).
 
 ### Documentation
 - [x] **D1** README: remove JET badge and "includes Aqua and JET checks".
@@ -68,13 +73,10 @@ The evidence is the failing load on that Julia version, recorded here.
       when an entry is `name = expr`.
 
 ### Tests
-- [ ] **T1** Benchmarks opt-in (`DOTCALL_BENCH=true`); their 0.7–1.2 ratio bounds are flaky (0.753 seen locally)
-      and too loose to check the invariant. Default checks of zero overhead:
-      - `@inferred`, and zero allocations measured in a specialized function (as done in T6);
-      - compiled-code comparison: `code_llvm` of a dot-call (e.g. `y.sx(4)`) equals that of the direct call
-        (`MyAs.sx(y, 4)`) after normalizing names, SSA numbering, attributes and addresses.
-        Cover the default callmethod, a custom `callmethod`, a custom `getproperty`, field access, and value properties.
-        If exact comparison proves fragile on some Julia version, compare instruction counts or fall back to `code_typed`.
+- [x] **T1** Benchmarks are opt-in (`DOTCALL_BENCH=true`); their 0.7–1.2 ratio bounds were flaky (1.33 seen on 1.12).
+      New `test/zero_overhead_tests.jl` compares normalized `code_llvm` of dot-calls and direct calls: default and custom
+      `callmethod`, custom `getproperty`, field access, value property, alias. Skipped under code coverage (counters differ).
+      Note: on Julia ≥ 1.12 the first `code_llvm` call takes ~30 s (one-time compilation in Julia itself).
 - [x] **T2** Make test sets independent (`"properties"` relies on `:cf`/`:dyn` added earlier).
 - [x] **T3** Delete `test/jet_test.jl`; remove JET comments from `runtests.jl`.
 - [x] **T4** Keep only `test/Project.toml` (with compat bounds); remove `[extras]`/`[targets]` and the
