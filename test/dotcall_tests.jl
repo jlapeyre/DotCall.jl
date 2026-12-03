@@ -55,21 +55,10 @@ end
     @test MyAs.sx(y, 4) == 7
     @test y.mycos() == cos(y.data)
     @test y.y == 3
-    @test_throws NoPropertyError y.cf
-    result = add_dotcalls(MyA, (:x, :sx, :cf))
-    @test result == [(:cf, :cf)]
-    result2 = add_dotcalls(MyA, (:x, :sx, :cf))
-    @test isempty(result2)
-    @test eltype(result2) <: Tuple{Symbol, Symbol}
-    @test y.cf() == 1
+    @test_throws NoPropertyError y.cf  # MyAs.cf exists, but is not registered
 
     t = MyA(1)
     @test_throws NoPropertyError t.not_a_property
-
-    DotCall.__add_dynamic(MyA, :dyn, a -> 99)
-    y = MyA(0)
-    @test y.dyn() == 99
-    @test :dyn in propertynames(y)
 
     using MyBs: MyB, addto!, MyBs
     z = MyB(3)
@@ -88,13 +77,14 @@ end
 end
 
 @testset "properties" begin
+    # B1: propertynames of the type is wrong; this pins the current behavior.
     @test propertynames(MyA) == (:var, :body)
     @test propertynames(MyA, true) == (:var, :body, :__dotcall_list__, :__dotcall_list__expr,
                                        :__dotcall_callmethod__, :__dotcall_getproperty__, :__module__)
     @test fieldnames(MyA) == (:data,)
     z = MyA(4.1)
-    @test propertynames(z) == (:data, :sx, :x, :sin, :sum, :y, :mycos, :cf, :dyn)
-    @test propertynames(z, true) == (:data, :sx, :x, :sin, :sum, :y, :mycos, :cf, :dyn,
+    @test propertynames(z) == (:data, :sx, :x, :sin, :sum, :y, :mycos)
+    @test propertynames(z, true) == (:data, :sx, :x, :sin, :sum, :y, :mycos,
                                   :__dotcall_list__, :__dotcall_list__expr, :__dotcall_callmethod__, :__dotcall_getproperty__, :__module__)
     @test_throws MethodError fieldnames(z)
 end
@@ -103,11 +93,10 @@ end
     props = dotcall_properties(MyA)
     @test props.sx == MyAs.sx
     @test props.x == MyAs.x
-    @test props.cf == MyAs.cf
     @test props.y == 3
     @test props.sin == Base.sin
     @test isa(props.mycos, Function)
-    @test length(props) == 7
+    @test length(props) == 6
 
     @test_throws DotCall.NotDotCallifiedException dotcall_properties(Int)
     @test_throws DotCall.AlreadyDotCallifiedException @dotcallify MyA (sx, x)
@@ -175,4 +164,33 @@ end
 @testset "DotCallSyntaxException display (P7)" begin
     shown = sprint(showerror, DotCallSyntaxException("@dotcallify: Invalid argument x"))
     @test shown == "DotCallSyntaxException: @dotcallify: Invalid argument x"
+end
+
+# add_dotcalls and dynamic properties change the type, so they get their own type.
+module AddLater
+using DotCall: @dotcallify
+struct A
+    data::Int
+end
+@dotcallify A (sx,)
+sx(a::A, x) = a.data + x
+cf(a::A) = 1
+end # module AddLater
+
+@testset "add_dotcalls and dynamic properties" begin
+    A = AddLater.A
+    y = A(3)
+    @test_throws NoPropertyError y.cf
+    @test add_dotcalls(A, (:sx, :cf)) == [(:cf, :cf)]
+    result = add_dotcalls(A, (:sx, :cf))
+    @test isempty(result)
+    @test eltype(result) <: Tuple{Symbol, Symbol}
+    @test y.cf() == 1
+    @test y.sx(4) == 7
+    @test dotcall_properties(A) == (sx = AddLater.sx, cf = AddLater.cf)
+    @test propertynames(y) == (:data, :sx, :cf)
+
+    DotCall.__add_dynamic(A, :dyn, a -> 99)
+    @test A(0).dyn() == 99
+    @test propertynames(y) == (:data, :sx, :cf, :dyn)
 end
