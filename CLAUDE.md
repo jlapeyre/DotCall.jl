@@ -19,6 +19,7 @@ Keep error-message construction out of the generated methods (call a `@noinline`
   that pins the current wrong behavior and has `@test_broken` for the desired
   behavior; then fix in a separate commit, changing `@test_broken` to `@test`.
 - Confirm a bug by running it, not only by reading the code.
+- Leave untracked files alone (e.g. in `examples/`): they are the user's, not part of the package, and need no fixes.
 - Keep changes in a patch release behavior-preserving. Anything that changes behavior
   goes to the next minor release, or to the Decisions list in `PLAN.md`.
 

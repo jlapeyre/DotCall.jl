@@ -4,7 +4,8 @@
 [![Coverage](https://codecov.io/gh/jlapeyre/DotCall.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/jlapeyre/DotCall.jl)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 
-DotCall enables “dot notation” for calling functions on user-defined types, with zero runtime overhead. It provides a macro, `@dotcallify`, that allows you to call an existing method
+DotCall enables “dot notation” for calling functions on your own types. Its macro,
+`@dotcallify`, lets you call a method
 ```julia
 f(a::A, args...)
 ```
@@ -12,12 +13,12 @@ like this:
 ```julia
 a.f(args...)
 ```
+There is no runtime overhead: `a.f(args...)` compiles to the same code as `f(a, args...)`.
 
 ## Installation
 
-- Julia ≥ 1.7 is supported.
-- In the Pkg REPL:
-```julia
+DotCall supports Julia 1.7 and later. Install it from the Pkg REPL (press `]` at the `julia>` prompt):
+```julia-repl
 pkg> add DotCall
 ```
 
@@ -25,7 +26,7 @@ pkg> add DotCall
 
 Three examples covering common features.
 
-1) Basic: call functions as properties
+1) Basic: call functions as properties. The functions can be defined before or after `@dotcallify`.
 ```julia
 module M1
 using DotCall: @dotcallify
@@ -44,7 +45,7 @@ julia> a.f(2), a.g()
 (5, 3)
 ```
 
-2) Aliases and non-callable properties (values and closures)
+2) Aliases and values. `sq` is a function given in place, and `y` is a value that is returned, not called.
 ```julia
 module M2
 using DotCall: @dotcallify
@@ -64,7 +65,7 @@ julia> b.y
 3
 ```
 
-3) Custom call adapter via `callmethod`
+3) A custom `callmethod`. With `callmethod=addto!`, `c.inc(5)` calls `addto!(c, inc, 5)` instead of `inc(c, 5)`.
 ```julia
 module M3
 using DotCall: @dotcallify
@@ -73,7 +74,7 @@ struct C
 end
 @dotcallify C callmethod=addto! (inc,)
 inc(c::C, y) = c.x + y
-addto!(c::C, gate::Function, args...) = (:called, gate(c, args...))
+addto!(c::C, f::Function, args...) = (:called, f(c, args...))
 end
 ```
 ```julia-repl
@@ -85,43 +86,44 @@ julia> c.inc(5)
 
 ## Concepts
 
-- Properties and functions
-  - `@dotcallify T (f, g)` exposes `obj.f(args...)` → `f(obj, args...)`.
-  - Use `name = func` to register an alias or a non-callable value: `@dotcallify T (y = 3, mycos = a -> cos(a.x))`.
-- callmethod adapter
-  - With `callmethod=cm`, `obj.f(args...)` becomes `cm(obj, f, args...)`.
-- Fallback getproperty
-  - By default, non-dotcall properties fall back to `getfield`.
-  - You can override with `getproperty=mygetproperty` to customize fallback behavior.
-- Dot-call once per type
-  - Each type can be dotcallified once; use `add_dotcalls` to extend later.
+- Properties
+  - `@dotcallify T (f, g)` makes `obj.f(args...)` call `f(obj, args...)`.
+  - `name = func` registers a function under another name, and `name = value` registers a value:
+    `@dotcallify T (y = 3, mycos = a -> cos(a.x))`.
+- `callmethod`
+  - With `callmethod=cm`, `obj.f(args...)` calls `cm(obj, f, args...)`.
+- Other property names
+  - By default, a name that is not registered is looked up as a field with `getfield`.
+  - With `getproperty=gp`, it is looked up with `gp(obj, name)` instead.
+- Once per type
+  - Each type can be dotcallified only once; use `add_dotcalls` to register more properties later.
 
 ## Advanced usage
 
-- Extend an existing set with `add_dotcalls`
+- Register more properties with `add_dotcalls` (see the limitations below)
 ```julia
 @dotcallify T (f, g)
-add_dotcalls(T, (:h, :(k = othermod.k)))
+add_dotcalls(T, (:h, :(k = othermod.k)))  # adds obj.h(...) and obj.k(...)
 ```
 
 - Introspection
 ```julia
-dotcall_properties(T)  # NamedTuple of registered properties → functions/values
-whichmodule(T)              # Module where @dotcallify was invoked
-is_dotcallified(T)          # Bool
+dotcall_properties(T)  # NamedTuple: registered names => functions or values
+whichmodule(T)         # the module where @dotcallify was called
+is_dotcallified(T)     # true or false
 ```
 
-- Custom `getproperty`
+- Custom `getproperty`, for names that are not registered
 ```julia
 @dotcallify T getproperty=mygetproperty (f, g)
-mygetproperty(t::T, s::Symbol) = getfield(t, s)  # example passthrough
+mygetproperty(t::T, s::Symbol) = s === :double ? 2 * getfield(t, :x) : getfield(t, s) # T has a field x
 ```
 
 ## API reference
 
 - Macros and functions
   - `@dotcallify T [callmethod=cm] [getproperty=gp] (f1, f2, name = func)`
-  - `add_dotcalls(::Type{T}, dotcalllist)` — extend the registered properties.
+  - `add_dotcalls(::Type{T}, dotcalllist)`: register more properties.
   - `is_dotcallified(::Type{T}) -> Bool`
   - `dotcall_properties(::Type{T}) -> NamedTuple`
   - `whichmodule(::Type{T}) -> Module`
@@ -132,9 +134,11 @@ mygetproperty(t::T, s::Symbol) = getfield(t, s)  # example passthrough
 
 ## Performance
 
-DotCall aims for zero-overhead dispatch; in practice, calls through `obj.f(...)` match direct calls to `f(obj, ...)` in throughput and allocation.
+A call `obj.f(args...)` compiles to the same code as `f(obj, args...)`: it adds no
+instructions and no allocations. The test suite checks this by comparing the compiled code of
+dot-calls and direct calls.
 
-Benchmark code:
+To compare them yourself:
 ```julia
 using DotCall, BenchmarkTools
 struct A; x::Int; end
@@ -168,9 +172,10 @@ a = A(5)
 ## Contributing
 
 - Issues and PRs are welcome.
-- Run tests (includes Aqua checks):
-```julia
+- Run the tests (they include Aqua checks):
+```sh
 julia --project -e 'using Pkg; Pkg.test()'
+DOTCALL_BENCH=true julia --project -e 'using Pkg; Pkg.test()'   # also run timing benchmarks
 ```
 
 ## License

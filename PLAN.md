@@ -71,6 +71,9 @@ Benchmarks (`DOTCALL_BENCH=true`) are not included in these runs.
 - [x] **D7** `is_dotcallified` docstring: broken `[@ref(dotcall_properties)]`.
 - [x] **D8** `add_dotcalls` docstring: return type is not `Vector{Tuple{Symbol,Symbol}}`
       when an entry is `name = expr`.
+- [x] **D9** README: wording and clarity (intro states the zero-overhead guarantee; each Quickstart
+      example says what it shows; Concepts, Advanced usage, Performance and Contributing reworded; custom
+      `getproperty` example does something).
 
 ### Tests
 - [x] **T1** Benchmarks are opt-in (`DOTCALL_BENCH=true`); their 0.7–1.2 ratio bounds were flaky (1.33 seen on 1.12).
@@ -92,8 +95,6 @@ Benchmarks (`DOTCALL_BENCH=true`) are not included in these runs.
 - [x] **H2** `examples/benchmark_dotcall.jl`: `LOAD_PATH` pointed to `test/MyAs` etc. (nonexistent); now uses
       `test/test_modules_path.jl`. Removed `run_dotcall_checks`, an old copy of the tests that can't work inside a
       function (`add_dotcalls` world age); the test suite covers it.
-- [ ] **H3** `examples/base_dotcall.jl` uses `DotCall.@dotcallify` without loading DotCall.
-- [ ] **H4** Delete `examples/BaseDotCall.old.jl` and `examples/extensions/#IterToolsDot.jl#`.
 - [x] **H5** Commit or revert the stray whitespace change in `src/DotCall.jl`. (committed)
 
 ### Release
@@ -129,4 +130,6 @@ Benchmarks (`DOTCALL_BENCH=true`) are not included in these runs.
 - **X6** `add_dotcalls`: generate only the new methods instead of deleting and re-evaluating all of them?
 - **X7** Support `struct` + `@dotcallify` in one block (avoid `Core.eval` at macro expansion)?
 - **X8** Documenter.jl site with doctests?
-- **X9** Which untracked example files to commit; keep `EXAMPLE.md` (it modifies Base)?
+- **X9** Keep `EXAMPLE.md` (it modifies Base)?
+
+Untracked files in the working tree (e.g. in `examples/`) are the user's and are left alone; they are not part of any release.
