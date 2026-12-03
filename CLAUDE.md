@@ -3,6 +3,14 @@
 Julia package: `@dotcallify T (f, g)` makes `obj.f(args...)` call `f(obj, args...)` with no runtime overhead.
 All code is in `src/DotCall.jl`. Test fixture modules are in `test/test_modules/`.
 
+## Invariant: zero overhead
+
+`obj.f(args...)` must compile to the same code as `f(obj, args...)`: no extra
+allocations, no extra instructions. Check any change to the generated code
+(`_emit_getproperty_code`, `_emit_getfield_code`, the call closures) by comparing
+`code_llvm` for a dot-call and the direct call, before and after the change.
+Keep error-message construction out of the generated methods (call a `@noinline` helper).
+
 ## Working on this repo
 
 - Ongoing work is tracked in `PLAN.md`. Read it first. Work on one item at a time, and mark it
