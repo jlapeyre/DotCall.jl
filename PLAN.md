@@ -52,9 +52,9 @@ The evidence is the failing load on that Julia version, recorded here.
       unlike the other two exceptions. Add one that prints the message.
 
 ### Documentation
-- [ ] **D1** README: remove JET badge and "includes Aqua and JET checks".
-- [ ] **D2** README: "Only concrete types" → "not abstract types; parametric types like `MyA` work".
-- [ ] **D3** README: add a limitations section: `add_dotcalls` and world age (a property
+- [x] **D1** README: remove JET badge and "includes Aqua and JET checks".
+- [x] **D2** README: "Only concrete types" → "not abstract types; parametric types like `MyA` work".
+- [x] **D3** README: add a limitations section: `add_dotcalls` and world age (a property
       added inside a function can't be called later in that same function); `add_dotcalls`
       can't be used at a package's top level (precompilation); `struct` and `@dotcallify`
       can't be in one top-level `begin` block; `@dotcallify` on Base types is type piracy.

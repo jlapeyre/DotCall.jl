@@ -3,7 +3,6 @@
 [![Build Status](https://github.com/jlapeyre/DotCall.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/jlapeyre/DotCall.jl/actions/workflows/CI.yml?query=branch%3Amain)
 [![Coverage](https://codecov.io/gh/jlapeyre/DotCall.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/jlapeyre/DotCall.jl)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
-[![JET QA](https://img.shields.io/badge/JET.jl-%E2%9C%88%EF%B8%8F-%23aa4444)](https://github.com/aviatesk/JET.jl)
 
 DotCall enables “dot notation” for calling functions on user-defined types, with zero runtime overhead. It provides a macro, `@dotcallify`, that allows you to call an existing method
 ```julia
@@ -95,7 +94,7 @@ julia> c.inc(5)
   - By default, non-dotcall properties fall back to `getfield`.
   - You can override with `getproperty=mygetproperty` to customize fallback behavior.
 - Dot-call once per type
-  - Each concrete type can be dotcallified once; use `add_dotcalls` to extend later.
+  - Each type can be dotcallified once; use `add_dotcalls` to extend later.
 
 ## Advanced usage
 
@@ -121,7 +120,7 @@ mygetproperty(t::T, s::Symbol) = getfield(t, s)  # example passthrough
 ## API reference
 
 - Macros and functions
-  - `@dotcallify(T, (f1, f2, name = func); callmethod=nothing, getproperty=getfield)`
+  - `@dotcallify T [callmethod=cm] [getproperty=gp] (f1, f2, name = func)`
   - `add_dotcalls(::Type{T}, dotcalllist)` — extend the registered properties.
   - `is_dotcallified(::Type{T}) -> Bool`
   - `dotcall_properties(::Type{T}) -> NamedTuple`
@@ -148,16 +147,28 @@ a = A(5)
 
 ## Limitations and caveats
 
-- Only concrete types are supported.
+- Abstract types are not supported. A parametric type such as `MyA` works, and covers
+  `MyA{Int}`, `MyA{Float64}`, and so on.
 - You can dotcallify a given type only once; use `add_dotcalls` to add more later.
 - The package defines specialized `Base.getproperty`/`Base.propertynames` methods for your type.
-- Name collisions: properties registered via `@dotcallify` appear in `propertynames(obj)`; avoid clashing with existing fields you intend to access by name.
+- Name collisions: a registered property hides a field with the same name (`obj.f` returns
+  the property; `getfield(obj, :f)` still returns the field).
 - If an entry is not a function, it is returned as a value and not called.
+- `@dotcallify T ...` must come after the definition of `T`, and not in the same
+  top-level `begin ... end` block.
+- `add_dotcalls` defines new methods at run time, so:
+  - a property added inside a function can't be called later in that same function
+    (Julia's "world age"); call it from top level or with `Base.invokelatest`.
+  - it can't be used at the top level of a package (it fails during precompilation).
+    Use it in scripts and at the REPL.
+- Applying `@dotcallify` to a type you don't own, such as a type from `Base`, is
+  [type piracy](https://docs.julialang.org/en/v1/manual/style-guide/#Avoid-type-piracy)
+  and can change the behavior of other code that uses that type.
 
 ## Contributing
 
 - Issues and PRs are welcome.
-- Run tests (includes Aqua and JET checks):
+- Run tests (includes Aqua checks):
 ```julia
 julia --project -e 'using Pkg; Pkg.test()'
 ```
