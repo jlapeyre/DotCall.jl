@@ -14,6 +14,17 @@ All code is in `src/DotCall.jl`. Test fixture modules are in `test/test_modules/
 - Keep changes in a patch release behavior-preserving. Anything that changes behavior
   goes to the next minor release, or to the Decisions list in `PLAN.md`.
 
+## Git workflow
+
+- Work on a local branch (e.g. `release-0.2.1`), not on `main`. Don't push unless asked.
+- Make small commits as checkpoints. To correct an earlier commit on the branch, use
+  `git commit --fixup=<sha>`. Before merging, fold the fixups in with
+  `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash main`.
+- Keep the "pin the bug" and "fix the bug" commits separate; don't squash them together.
+- Before merging into `main`, run the full suite on every supported Julia version.
+- Merging, pushing `main`, and registering are done when the user asks. CI runs on pushes to
+  `main`; problems on Windows or macOS get fixed afterwards.
+
 ## Running tests
 
 ```sh

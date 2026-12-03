@@ -85,7 +85,10 @@ The evidence is the failing load on that Julia version, recorded here.
 - [ ] **H5** Commit or revert the stray whitespace change in `src/DotCall.jl`.
 
 ### Release
-- [ ] **R1** Run the tests on julia-1.7, 1.10, 1.11, 1.12, 1.13. Bump version to 0.2.1. Register (TagBot tags).
+- [ ] **R1** Run the tests on julia-1.7, 1.10, 1.11, 1.12, 1.13. Bump version to 0.2.1.
+- [ ] **R2** Fold fixup commits, merge `release-0.2.1` into `main`, push `main` (CI runs), fix any CI failures.
+- [ ] **R3** Register 0.2.1 (TagBot tags). Release notes: everything since 0.2.0, including the
+      rename `dotcallified_properties` → `dotcall_properties` (old name deprecated).
 
 ---
 
