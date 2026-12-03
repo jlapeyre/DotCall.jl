@@ -45,9 +45,11 @@ The evidence is the failing load on that Julia version, recorded here.
       of `DotCallSyntaxException`. Check `_T isa Type` in the macro.
 - [ ] **P5** README Quickstart example 3: `@dotcallify C callmethod=addto! (inc)` fails
       (`(inc)` is not a tuple). Fix to `(inc,)`. Test: run the README Quickstart code.
-- [ ] **P6** Invalid `@dotcallify` arguments are spliced unquoted into the error message, so they
+- [x] **P6** Invalid `@dotcallify` arguments are spliced unquoted into the error message, so they
       are *evaluated*: `@dotcallify T foo=bar (f,)` → `UndefVarError: foo`, `@dotcallify T notatuple`
       → `UndefVarError: notatuple`, never `DotCallSyntaxException`. Fix: `QuoteNode` in `_parse_dotcall_args`.
+- [ ] **P7** `DotCallSyntaxException` has no `showerror`; it displays as `DotCallSyntaxException("...")`,
+      unlike the other two exceptions. Add one that prints the message.
 
 ### Documentation
 - [ ] **D1** README: remove JET badge and "includes Aqua and JET checks".

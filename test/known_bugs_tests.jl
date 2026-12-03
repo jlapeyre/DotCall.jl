@@ -78,19 +78,6 @@ end
             @eval KB_P5.C(10).inc(5)
         end
     )
-    # BUG: also shows P6: the message evaluates `inc` instead of quoting it.
-    @test !ok && val isa UndefVarError && val.var === :inc  # BUG:
+    @test !ok && val isa DotCallSyntaxException && val.msg == "@dotcallify: Invalid argument inc"  # BUG:
     @test_broken ok && val == (:called, 15)
-end
-
-@testset "P6: invalid macro arguments are evaluated, not quoted" begin
-    T = KB_Fixture.NotDotcallified
-    # Invalid keyword
-    ok, err = attempt(() -> @eval @dotcallify $T foo = bar (f,))
-    @test !ok && err isa UndefVarError && err.var === :foo  # BUG:
-    @test_broken !ok && err isa DotCallSyntaxException
-    # Not a tuple
-    ok, err = attempt(() -> @eval @dotcallify $T notatuple)
-    @test !ok && err isa UndefVarError && err.var === :notatuple  # BUG:
-    @test_broken !ok && err isa DotCallSyntaxException
 end

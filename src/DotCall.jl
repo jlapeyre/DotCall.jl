@@ -345,6 +345,10 @@ end
 
 _fail(x) = (false, x)
 
+# Code that throws `DotCallSyntaxException`. The message is built here, at macro
+# expansion, so the offending syntax is printed, never evaluated.
+_syntax_error(parts...) = :(throw(DotCallSyntaxException($(string(parts...)))))
+
 # Return a dictionary containing the parsed arguments or else code that throws an exception.
 function _parse_dotcall_args(args)
     argd = Dict{Symbol, Any}()
@@ -365,10 +369,10 @@ function _parse_dotcall_args(args)
             length(arg.args) == 2 || return _fail(:(throw(DotCallSyntaxException("@dotcallify: Bad assignment"))))
             (sym, rhs) = (arg.args...,)
             _is_symbol(sym) || return _fail(:(throw(DotCallSyntaxException("@dotcallify: LHS is not a symbol"))))
-            haskey(argd, sym) || return _fail(:(throw(DotCallSyntaxException(string("@dotcallify: Invalid keyword ", $sym)))))
+            haskey(argd, sym) || return _fail(_syntax_error("@dotcallify: Invalid keyword ", sym))
             argd[sym] = rhs
         else
-            return _fail(:(throw(DotCallSyntaxException(string("@dotcallify: Invalid argument ", $arg)))))
+            return _fail(_syntax_error("@dotcallify: Invalid argument ", arg))
         end
     end
     return (true, argd) # success
