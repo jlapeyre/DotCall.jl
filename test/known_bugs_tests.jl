@@ -6,7 +6,6 @@
 # When fixing: delete the `# BUG:` test, change `@test_broken` to `@test`,
 # and move the test set to the regular test files.
 #
-# P2 (package fails to load on Julia 1.7) can't be tested here; see PLAN.md.
 
 using DotCall
 using Test
@@ -21,36 +20,4 @@ function attempt(f)
     end
 end
 
-module KB_Fixture
-using DotCall: @dotcallify
-struct F
-    x::Int
-end
-@dotcallify F (g,)
-g(f::F) = f.x
-struct NotDotcallified  # Never dotcallified, so the macro reaches argument parsing.
-    x::Int
-end
-end # module KB_Fixture
-
-# README Quickstart example 3. The tuple `(inc)` should be `(inc,)`.
-# Kept verbatim from README.md; the fix for P5 changes the README and replaces this
-# test with one that runs the README's code.
-@testset "P5: README Quickstart example 3" begin
-    ok, val = attempt(
-        () -> begin
-            @eval module KB_P5
-            using DotCall: @dotcallify
-            struct C
-                x::Int
-            end
-            @dotcallify C callmethod=addto! (inc)
-            inc(c::C, y) = c.x + y
-            addto!(c::C, gate::Function, args...) = (:called, gate(c, args...))
-            end
-            @eval KB_P5.C(10).inc(5)
-        end
-    )
-    @test !ok && val isa DotCallSyntaxException && val.msg == "@dotcallify: Invalid argument inc"  # BUG:
-    @test_broken ok && val == (:called, 15)
-end
+# No known bugs are pinned at the moment.

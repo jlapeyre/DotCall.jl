@@ -43,7 +43,7 @@ The evidence is the failing load on that Julia version, recorded here.
       (`call_method_sym::Union{Symbol,Nothing}` in `_emit_getproperty_code`).
 - [x] **P4** `@dotcallify 3 (f,)` → internal `MethodError` (`is_dotcallified(::Int64)`) instead
       of `DotCallSyntaxException`. Check `_T isa Type` in the macro.
-- [ ] **P5** README Quickstart example 3: `@dotcallify C callmethod=addto! (inc)` fails
+- [x] **P5** README Quickstart example 3: `@dotcallify C callmethod=addto! (inc)` fails
       (`(inc)` is not a tuple). Fix to `(inc,)`. Test: run the README Quickstart code.
 - [x] **P6** Invalid `@dotcallify` arguments are spliced unquoted into the error message, so they
       are *evaluated*: `@dotcallify T foo=bar (f,)` → `UndefVarError: foo`, `@dotcallify T notatuple`

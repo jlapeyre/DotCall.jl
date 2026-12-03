@@ -24,6 +24,7 @@ try
     using MyBs
     using MyCs
     include("dotcall_tests.jl")
+    include("readme_tests.jl")
     include("aqua_test.jl")
     include("bench_tests.jl")
 

@@ -72,7 +72,7 @@ using DotCall: @dotcallify
 struct C
     x::Int
 end
-@dotcallify C callmethod=addto! (inc)
+@dotcallify C callmethod=addto! (inc,)
 inc(c::C, y) = c.x + y
 addto!(c::C, gate::Function, args...) = (:called, gate(c, args...))
 end
