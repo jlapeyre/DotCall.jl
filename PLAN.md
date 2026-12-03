@@ -87,7 +87,8 @@ The evidence is the failing load on that Julia version, recorded here.
       DotCall itself allocates 0. Fixed by measuring in a separate function specialized on `f` and the argument types.
 
 ### CI / housekeeping
-- [ ] **H1** CI: `actions/checkout@v4`, `julia-actions/setup-julia@v2`, `julia-actions/cache@v2`.
+- [x] **H1** CI: `actions/checkout@v7`, `julia-actions/setup-julia@v2`, `julia-actions/cache@v3`, `codecov/codecov-action@v7`.
+      Not setup-julia v3: it errors on x86_64 Julia on Apple Silicon macOS, which the matrix requests (macOS-latest, x64). See X1.
 - [ ] **H2** `examples/benchmark_dotcall.jl`: `LOAD_PATH` points to `test/MyAs` etc. (nonexistent) → `test/test_modules`.
 - [ ] **H3** `examples/base_dotcall.jl` uses `DotCall.@dotcallify` without loading DotCall.
 - [ ] **H4** Delete `examples/BaseDotCall.old.jl` and `examples/extensions/#IterToolsDot.jl#`.
@@ -114,6 +115,7 @@ The evidence is the failing load on that Julia version, recorded here.
 ## Decisions (not scheduled)
 
 - **X1** Minimum Julia: keep 1.7 or raise to 1.10 (LTS)? CI matrix: drop Windows x86?
+      With setup-julia v3, macOS jobs need `arch: aarch64` (or must be dropped for versions without Apple Silicon builds).
 - **X2** Store type metadata in an internal `_dotcall_meta(T)` function instead of methods of
       `getproperty`/`propertynames` on `Type{<:T}`. Probably causes fewer invalidations (measure
       first); removes `obj.__module__` etc. on instances.
