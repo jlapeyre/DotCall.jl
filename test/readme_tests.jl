@@ -12,7 +12,7 @@ const README = joinpath(dirname(@__DIR__), "README.md")
 
 # The text of the section with heading `## <name>`, up to the next `## ` heading.
 function readme_section(name)
-    text = read(README, String)
+    text = replace(read(README, String), "\r\n" => "\n")  # git on Windows checks out CRLF
     m = match(Regex("(?ms)^## " * name * "\\s*\\n(.*?)(?=^## |\\z)"), text)
     m === nothing && error("README.md has no section \"## $name\"")
     return m.captures[1]
