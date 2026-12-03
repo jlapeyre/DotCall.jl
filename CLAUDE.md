@@ -37,6 +37,10 @@ Keep error-message construction out of the generated methods (call a `@noinline`
 
 ```sh
 julia --project -e 'using Pkg; Pkg.test()'
+DOTCALL_BENCH=true julia --project -e 'using Pkg; Pkg.test()'   # also run timing benchmarks
 ```
+
+`test/zero_overhead_tests.jl` checks the zero-overhead invariant by comparing compiled code.
+`test/readme_tests.jl` runs the README Quickstart; keep it passing when editing the README.
 
 Check version-specific behavior on several Julia versions (minimum supported is 1.7 per `Project.toml`).

@@ -22,13 +22,13 @@ The evidence is the failing load on that Julia version, recorded here.
 
 ## Test-suite status
 
-| Julia | Before fixes (2026-12-02) | After P1, P2, T6 |
+| Julia | Before fixes (2026-12-02) | Now (all 0.2.1 code items done) |
 |---|---|---|
 | 1.7.3 | fails to load (P2) | passes |
 | 1.10.12, 1.11.9 | fails (T6, then P1) | passes |
 | 1.12.7, 1.13.4 | passes | passes |
 
-`test/known_bugs_tests.jl` runs first and gives the expected result (current behavior passes, desired behavior Broken).
+Benchmarks (`DOTCALL_BENCH=true`) are not included in these runs.
 
 ## v0.2.1: patch release (no behavior change on Julia ≥ 1.12, no decisions needed)
 
@@ -97,7 +97,7 @@ The evidence is the failing load on that Julia version, recorded here.
 - [x] **H5** Commit or revert the stray whitespace change in `src/DotCall.jl`. (committed)
 
 ### Release
-- [ ] **R1** Run the tests on julia-1.7, 1.10, 1.11, 1.12, 1.13. Bump version to 0.2.1.
+- [ ] **R1** Run the tests on julia-1.7, 1.10, 1.11, 1.12, 1.13 (done after P8; all pass). Bump version to 0.2.1.
 - [ ] **R2** Fold fixup commits, merge `release-0.2.1` into `main`, push `main` (CI runs), fix any CI failures.
 - [ ] **R3** Register 0.2.1 (TagBot tags). Release notes: everything since 0.2.0, including the
       rename `dotcallified_properties` → `dotcall_properties` (old name deprecated).
