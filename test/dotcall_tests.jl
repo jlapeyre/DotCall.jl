@@ -171,3 +171,8 @@ end # module QualifiedCallmethod
     @test add_dotcalls(E, (:g,)) == [(:g, :g)]
     @test E(3).g(4) == (:cm, 7)
 end
+
+@testset "DotCallSyntaxException display (P7)" begin
+    shown = sprint(showerror, DotCallSyntaxException("@dotcallify: Invalid argument x"))
+    @test shown == "DotCallSyntaxException: @dotcallify: Invalid argument x"
+end

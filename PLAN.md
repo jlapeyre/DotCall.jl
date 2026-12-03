@@ -48,7 +48,7 @@ The evidence is the failing load on that Julia version, recorded here.
 - [x] **P6** Invalid `@dotcallify` arguments are spliced unquoted into the error message, so they
       are *evaluated*: `@dotcallify T foo=bar (f,)` → `UndefVarError: foo`, `@dotcallify T notatuple`
       → `UndefVarError: notatuple`, never `DotCallSyntaxException`. Fix: `QuoteNode` in `_parse_dotcall_args`.
-- [ ] **P7** `DotCallSyntaxException` has no `showerror`; it displays as `DotCallSyntaxException("...")`,
+- [x] **P7** `DotCallSyntaxException` has no `showerror`; it displays as `DotCallSyntaxException("...")`,
       unlike the other two exceptions. Add one that prints the message.
 
 ### Documentation

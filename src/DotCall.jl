@@ -30,6 +30,10 @@ struct DotCallSyntaxException <: Exception
     msg::String
 end
 
+function Base.showerror(io::IO, e::DotCallSyntaxException)
+    return print(io, "DotCallSyntaxException: ", e.msg)
+end
+
 """
     NotDotCallifiedException(type)
 
