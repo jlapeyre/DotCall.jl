@@ -189,10 +189,11 @@ function _emit_getproperty_code(
             return private ? (pnames..., keys(private_prop)...) : pnames
         end
 
-        @inline function Base.propertynames(::Type{TTT}, private::Bool = false) where {TTT <: $_escaped_Type}
+        @inline function Base.propertynames(t::Type{TTT}, private::Bool = false) where {TTT <: $_escaped_Type}
+            # Same as Base for a type, `fieldnames(typeof(t))`: `t` may be `P` (a `UnionAll`) or `P{Int}` (a `DataType`).
             return private ?
-                (fieldnames(typeof($_escaped_Type))..., keys(private_prop)...) :
-                fieldnames(typeof($_escaped_Type))
+                (fieldnames(typeof(t))..., keys(private_prop)...) :
+                fieldnames(typeof(t))
         end
 
         import DotCall: __add_dynamic

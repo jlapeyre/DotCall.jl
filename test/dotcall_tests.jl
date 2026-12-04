@@ -77,10 +77,13 @@ end
 end
 
 @testset "properties" begin
-    # B1: propertynames of the type is wrong; this pins the current behavior.
+    # Same as Base: the fields of the type's own type (`UnionAll` or `DataType`).
     @test propertynames(MyA) == (:var, :body)
     @test propertynames(MyA, true) == (:var, :body, :__dotcall_list__, :__dotcall_list__expr,
                                        :__dotcall_callmethod__, :__dotcall_getproperty__, :__module__)
+    @test propertynames(MyA{Int}) == fieldnames(DataType)
+    @test propertynames(MyA{Int}, true) == (fieldnames(DataType)..., :__dotcall_list__, :__dotcall_list__expr,
+                                            :__dotcall_callmethod__, :__dotcall_getproperty__, :__module__)
     @test fieldnames(MyA) == (:data,)
     z = MyA(4.1)
     @test propertynames(z) == (:data, :sx, :x, :sin, :sum, :y, :mycos)
