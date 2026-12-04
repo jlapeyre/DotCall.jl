@@ -20,25 +20,4 @@ function attempt(f)
     end
 end
 
-module B2Mod
-using DotCall: @dotcallify
-struct A
-    data::Int
-end
-@dotcallify A (f,)
-f(a::A) = 1
-g(a::A) = 2
-end # module B2Mod
-
-@testset "B2: add_dotcalls keeps dynamic properties" begin
-    A = B2Mod.A
-    DotCall.__add_dynamic(A, :dyn, a -> 99)
-    @test A(0).dyn() == 99
-    add_dotcalls(A, (:g,))
-    @test A(0).g() == 2
-    (ok, result) = attempt(() -> A(0).dyn())
-    @test !ok                                    # BUG: `dyn` was erased
-    @test propertynames(A(0)) == (:data, :f, :g) # BUG
-    @test_broken ok && result == 99
-    @test_broken propertynames(A(0)) == (:data, :f, :g, :dyn)
-end
+# No known bugs are pinned at the moment.

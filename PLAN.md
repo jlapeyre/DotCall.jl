@@ -113,8 +113,9 @@ Benchmarks (`DOTCALL_BENCH=true`) are not included in these runs.
 - [x] **B1** `propertynames(P{Int})` → `(:var, :body)` (fields of `UnionAll`); Base gives `fieldnames(DataType)`.
       Used `typeof($T)` instead of `typeof(t)`. (`propertynames(A)` → DataType fields, and `propertynames(P)` → `(:var, :body)`,
       were already the same as Base.) Would go away if X2 is adopted.
-- [ ] **B2** `add_dotcalls` erases properties added with `__add_dynamic`
-      (`_un_dotcall` deletes the method; a new empty `Dict` is created).
+- [x] **B2** `add_dotcalls` erases properties added with `__add_dynamic`
+      (`_un_dotcall` deletes the method; a new empty `Dict` is created). Fix: new private property
+      `__dotcall_dynamic__` (the `Dict`); `add_dotcalls` passes it to the regenerated code, which reuses it.
 - [ ] **B3** The generated code runs `import DotCall: __add_dynamic` in the user's module (leaks a name; not needed).
 
 ---

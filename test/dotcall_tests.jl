@@ -80,15 +80,15 @@ end
     # Same as Base: the fields of the type's own type (`UnionAll` or `DataType`).
     @test propertynames(MyA) == (:var, :body)
     @test propertynames(MyA, true) == (:var, :body, :__dotcall_list__, :__dotcall_list__expr,
-                                       :__dotcall_callmethod__, :__dotcall_getproperty__, :__module__)
+                                       :__dotcall_callmethod__, :__dotcall_getproperty__, :__dotcall_dynamic__, :__module__)
     @test propertynames(MyA{Int}) == fieldnames(DataType)
     @test propertynames(MyA{Int}, true) == (fieldnames(DataType)..., :__dotcall_list__, :__dotcall_list__expr,
-                                            :__dotcall_callmethod__, :__dotcall_getproperty__, :__module__)
+                                            :__dotcall_callmethod__, :__dotcall_getproperty__, :__dotcall_dynamic__, :__module__)
     @test fieldnames(MyA) == (:data,)
     z = MyA(4.1)
     @test propertynames(z) == (:data, :sx, :x, :sin, :sum, :y, :mycos)
     @test propertynames(z, true) == (:data, :sx, :x, :sin, :sum, :y, :mycos,
-                                  :__dotcall_list__, :__dotcall_list__expr, :__dotcall_callmethod__, :__dotcall_getproperty__, :__module__)
+                                  :__dotcall_list__, :__dotcall_list__expr, :__dotcall_callmethod__, :__dotcall_getproperty__, :__dotcall_dynamic__, :__module__)
     @test_throws MethodError fieldnames(z)
 end
 
@@ -178,6 +178,7 @@ end
 @dotcallify A (sx,)
 sx(a::A, x) = a.data + x
 cf(a::A) = 1
+bf(a::A) = 2
 end # module AddLater
 
 @testset "add_dotcalls and dynamic properties" begin
@@ -196,4 +197,10 @@ end # module AddLater
     DotCall.__add_dynamic(A, :dyn, a -> 99)
     @test A(0).dyn() == 99
     @test propertynames(y) == (:data, :sx, :cf, :dyn)
+
+    # B2: add_dotcalls keeps the dynamic properties
+    @test add_dotcalls(A, (:bf,)) == [(:bf, :bf)]
+    @test y.bf() == 2
+    @test y.dyn() == 99
+    @test propertynames(y) == (:data, :sx, :cf, :bf, :dyn)
 end
