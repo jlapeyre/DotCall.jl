@@ -19,9 +19,10 @@ julia> ",".split("a,b,c")
 1-element Vector{SubString{String}}:
  ","
 ```
-.... uh, we can fix that
+.... uh, we can fix that. A type can be dotcallified only once, so start a new Julia session:
 
 ```
+julia> @eval Base import DotCall;
 julia> @eval Base DotCall.@dotcallify String (split=(x,y) -> split(y, x),)
 julia> ",".split("a,b,c")
 3-element Vector{SubString{String}}:
@@ -62,7 +63,7 @@ julia> @btime sum(xor(x,y) for (x, y) in zip(1:100, 101:200))
 16856
 ```
 
-The way of CBOO
+The way of DotCall
 ```julia
 julia> @btime sum(x.xor(y) for (x, y) in zip(1:100, 101:200))
   2.134 ns (0 allocations: 0 bytes)
