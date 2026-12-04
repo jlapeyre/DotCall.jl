@@ -106,6 +106,13 @@ julia> c.inc(5)
 add_dotcalls(T, (:h, :(k = othermod.k)))  # adds obj.h(...) and obj.k(...)
 ```
 
+- Add a property at run time with `add_dynamic!`. It defines no methods, so it can be used at once,
+  even in the same function, but it is looked up in a `Dict`: slower, and not inferred.
+```julia
+add_dynamic!(T, :twice, t -> 2 * t.x)  # obj.twice() returns 2 * obj.x
+add_dynamic!(T, :limit, 10)            # obj.limit returns 10
+```
+
 - Introspection
 ```julia
 dotcall_properties(T)  # NamedTuple: registered names => functions or values
@@ -125,6 +132,7 @@ mygetproperty(t::T, s::Symbol) = s === :double ? 2 * getfield(t, :x) : getfield(
   - `@dotcallify T [callmethod=cm] [getproperty=gp] (f1, f2, name = func)`,
     or with parentheses: `@dotcallify(T, (f1, f2); callmethod=cm, getproperty=gp)`
   - `add_dotcalls(::Type{T}, dotcalllist)`: register more properties.
+  - `add_dynamic!(::Type{T}, name::Symbol, val)`: add a property at run time.
   - `is_dotcallified(::Type{T}) -> Bool`
   - `dotcall_properties(::Type{T}) -> NamedTuple`
   - `whichmodule(::Type{T}) -> Module`

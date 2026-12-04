@@ -142,8 +142,9 @@ Agreed 2026-12-04. In this order:
       method on exactly `T` is replaced by DotCall's (Julia ≥ 1.10) or ambiguous with it (1.7), as before.
 - [x] **X7** Allow `struct` and `@dotcallify` in one block: move the checks done at macro expansion into the generated code.
 - [x] **X3** Support `@dotcallify(T, (f,); callmethod=g)`. Now: `syntax: invalid syntax ; (thismodule).callmethod = ...`.
-- [ ] **X4** Public `add_dynamic!` (deprecate `__add_dynamic`). Error for a name registered with `@dotcallify`;
-      a name added dynamically may be replaced.
+- [x] **X4** Public `add_dynamic!` (deprecate `__add_dynamic`). Error for a name registered with `@dotcallify`;
+      a name added dynamically may be replaced. Also an error (each was silently ineffective before) for a field
+      name, and for a type with a custom `getproperty` (which never looks in the Dict).
 - [ ] **X8** Documenter.jl site with doctests.
 - [ ] **X1** Just before release: try the full CI matrix; register even if only Ubuntu passes.
 
