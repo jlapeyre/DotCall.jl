@@ -1,0 +1,9 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+DotCall = "c8efb2cb-5e3b-4fe2-bcce-5cd9f862e77b"
+
+[sources]
+DotCall = {path = ".."}
+
+[compat]
+Documenter = "1"

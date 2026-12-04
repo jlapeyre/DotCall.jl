@@ -145,7 +145,9 @@ Agreed 2026-12-04. In this order:
 - [x] **X4** Public `add_dynamic!` (deprecate `__add_dynamic`). Error for a name registered with `@dotcallify`;
       a name added dynamically may be replaced. Also an error (each was silently ineffective before) for a field
       name, and for a type with a custom `getproperty` (which never looks in the Dict).
-- [ ] **X8** Documenter.jl site with doctests.
+- [x] **X8** Documenter.jl site with doctests (`docs/`; CI job `docs`). Home page generated from README.md.
+      Deploying needs: GitHub Pages serving the `gh-pages` branch; for "stable" docs from release tags,
+      a `DOCUMENTER_KEY` deploy key (TagBot pushes the tag with it, so the tag starts the docs build).
 - [x] **X1** Keep Julia 1.7; CI on Ubuntu only. Workflows reviewed: TagBot and CompatHelper get explicit
       `permissions`; CompatHelper also checks `test/` (the package itself has no dependencies).
 
