@@ -280,40 +280,58 @@ instances `MyA{Int}`, `MyA{Float64}`, ....
 
 # Examples
 
-```julia
-module Amod
-import DotCall
+```jldoctest
+julia> struct A
+           x::Int
+       end
 
-struct A
-    x::Int
-end
+julia> @dotcallify A (w, z, double = (a -> 2 * a.x), limit = 10);
 
-DotCall.@dotcallify A (w, z)
+julia> w(a::A, y) = a.x + y;
 
-w(a::A, y) = a.x + y
-z(a::A, x, y) = a.x + y + x
-end # module
-```
-```julia-repl
-julia> import DotCall
+julia> z(a::A, x, y) = a.x + y + x;
 
-julia> a = Amod.A(3);
+julia> a = A(3);
 
-julia> Amod.w(a, 4) == a.w(4) == 7
+julia> a.w(4) == w(a, 4) == 7
 true
 
-julia> DotCall.whichmodule(Amod.A)
-Main.Amod
+julia> a.z(1, 2)
+6
 
-julia> DotCall.dotcall_properties(Amod.A)
-(w = Main.Amod.w, z = Main.Amod.z)
+julia> a.double()
+6
+
+julia> a.limit
+10
+
+julia> keys(dotcall_properties(A))
+(:w, :z, :double, :limit)
 ```
 
 With `callmethod`, every call goes through one function:
-```julia
-@dotcallify Circuit callmethod=addgate! (x, cx)
-# circ.cx(0, 1) calls addgate!(circ, cx, 0, 1)
+```jldoctest
+julia> struct Circuit
+           gates::Vector{Any}
+       end
+
+julia> addgate!(c::Circuit, gate, qubits...) = push!(c.gates, (nameof(gate), qubits));
+
+julia> function x end; function cx end;  # gate names: no methods needed
+
+julia> @dotcallify Circuit callmethod=addgate! (x, cx);
+
+julia> circ = Circuit([]);
+
+julia> circ.x(0); circ.cx(0, 1);
+
+julia> circ.gates
+2-element Vector{Any}:
+ (:x, (0,))
+ (:cx, (0, 1))
 ```
+
+The same, with parentheses: `@dotcallify(Circuit, (x, cx); callmethod = addgate!)`.
 """
 macro dotcallify(T, args...)
     # `@dotcallify(T, (f,); callmethod = g)`: Julia passes the part after `;` first,
@@ -424,15 +442,23 @@ called. So:
 - it can't be called while a package is being precompiled; use it in scripts and at the REPL.
 
 # Examples
-```julia-repl
-julia> dotcall_properties(MyA)
-(sx = MyAs.sx, x = MyAs.x, sin = sin, sum = sum, y = 3, mycos = MyAs.var"#1#2"())
+```jldoctest
+julia> struct B
+           x::Int
+       end
 
-julia> add_dotcalls(MyA, (:x, :sx, :cf))
+julia> @dotcallify B (f,);
+
+julia> f(b::B) = b.x; g(b::B) = 2 * b.x;
+
+julia> add_dotcalls(B, (:f, :g))
 1-element Vector{Tuple{Symbol, Symbol}}:
- (:cf, :cf)
+ (:g, :g)
 
-julia> add_dotcalls(MyA, (:x, :sx, :cf))
+julia> B(3).g()
+6
+
+julia> add_dotcalls(B, (:f, :g))
 Tuple{Symbol, Symbol}[]
 ```
 """
@@ -476,11 +502,21 @@ is registered with `@dotcallify` or `add_dotcalls`, or is a field of `T`, or if 
 dotcallified with a custom `getproperty` (which is not given dynamic properties).
 
 # Examples
-```julia-repl
-julia> add_dynamic!(MyA, :twice, a -> 2 * a.data);
+```jldoctest
+julia> struct C
+           x::Int
+       end
 
-julia> MyA(3).twice()
+julia> @dotcallify C ();
+
+julia> add_dynamic!(C, :twice, c -> 2 * c.x);
+
+julia> C(3).twice()
 6
+
+julia> add_dynamic!(C, :x, 0)
+ERROR: ArgumentError: add_dynamic!: x is a field of C
+[...]
 ```
 """
 function add_dynamic!(::Type{T}, name::Symbol, val) where {T}

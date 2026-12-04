@@ -6,3 +6,5 @@
 repl_history.jl
 bin/
 coverage/
+docs/build/
+docs/src/index.md
