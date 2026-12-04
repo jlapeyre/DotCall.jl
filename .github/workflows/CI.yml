@@ -22,8 +22,7 @@ jobs:
           - '1.7'
           - '1.10'
           - '1'
-        # Ubuntu only for now. Windows and macOS jobs failed or waited for runners (see X1 in PLAN.md);
-        # they are tried again before the 1.0.0 release.
+        # Ubuntu only. Windows and macOS jobs failed at setup or waited for runners (see X1 in PLAN.md).
         os:
           - ubuntu-latest
         arch:

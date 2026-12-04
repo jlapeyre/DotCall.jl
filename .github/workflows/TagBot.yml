@@ -4,6 +4,21 @@ on:
     types:
       - created
   workflow_dispatch:
+# Explicit, so tagging doesn't depend on the repository's default token permissions
+# (TagBot couldn't push the 0.2.1 tags with a read-only token).
+permissions:
+  actions: read
+  checks: read
+  contents: write
+  deployments: read
+  issues: read
+  discussions: read
+  packages: read
+  pages: read
+  pull-requests: read
+  repository-projects: read
+  security-events: read
+  statuses: read
 jobs:
   TagBot:
     if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
