@@ -137,6 +137,7 @@ Benchmarks (`DOTCALL_BENCH=true`) are not included in these runs.
       With setup-julia v3, macOS jobs need `arch: aarch64` (or must be dropped for versions without Apple Silicon builds).
       Seen in 0.2.1 CI: Windows x86 Julia 1.10 fails at setup ("Could not find i686/1.10.14 binaries"); macOS x64 jobs
       are sometimes cancelled after waiting 15 min for a runner.
+      For now (2026-12-03, before registering 0.3.0) CI runs only ubuntu x64/x86 and windows x64; macOS and windows x86 are dropped.
 - **X2** Store type metadata in an internal `_dotcall_meta(T)` function instead of methods of
       `getproperty`/`propertynames` on `Type{<:T}`. Probably causes fewer invalidations (measure
       first); removes `obj.__module__` etc. on instances.
