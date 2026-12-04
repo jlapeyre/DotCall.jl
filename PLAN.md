@@ -108,7 +108,7 @@ Benchmarks (`DOTCALL_BENCH=true`) are not included in these runs.
 
 ---
 
-## v0.3.0: behavior changes with an obvious fix
+## v0.3.0: behavior changes with an obvious fix (done 2026-12-03)
 
 - [x] **B1** `propertynames(P{Int})` → `(:var, :body)` (fields of `UnionAll`); Base gives `fieldnames(DataType)`.
       Used `typeof($T)` instead of `typeof(t)`. (`propertynames(A)` → DataType fields, and `propertynames(P)` → `(:var, :body)`,
@@ -118,6 +118,16 @@ Benchmarks (`DOTCALL_BENCH=true`) are not included in these runs.
       `__dotcall_dynamic__` (the `Dict`); `add_dotcalls` passes it to the regenerated code, which reuses it.
 - [x] **B3** The generated code runs `import DotCall: __add_dynamic` in the user's module (leaks a name; not needed:
       the unescaped `DotCall` in the macro output resolves in DotCall itself).
+
+### Release
+- [x] **R4** Full suite passes on julia-1.7, 1.10, 1.11, 1.12, 1.13 (run in parallel, after B3). Bump version to 0.3.0.
+- [ ] **R5** Merge `release-0.3.0` into `main` (`--no-ff`), push `main` (CI runs), fix any CI failures.
+- [ ] **R6** Register 0.3.0. Release notes: B1, B2, B3; new private property `__dotcall_dynamic__`
+      (shown by `propertynames(x, true)`).
+
+---
+
+## v1.0.0: the decisions below (some change the API or the supported Julia versions)
 
 ---
 
