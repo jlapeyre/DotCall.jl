@@ -20,15 +20,4 @@ function attempt(f)
     end
 end
 
-module B3Mod
-using DotCall: @dotcallify
-struct A
-    data::Int
-end
-@dotcallify A (f,)
-end # module B3Mod
-
-@testset "B3: no names leak into the user's module" begin
-    @test isdefined(B3Mod, :__add_dynamic)        # BUG
-    @test_broken !isdefined(B3Mod, :__add_dynamic)
-end
+# No known bugs are pinned at the moment.

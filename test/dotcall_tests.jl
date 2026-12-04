@@ -198,9 +198,13 @@ end # module AddLater
     @test A(0).dyn() == 99
     @test propertynames(y) == (:data, :sx, :cf, :dyn)
 
+    # B3: no DotCall names in the user's module, also after add_dotcalls
+    @test !isdefined(AddLater, :__add_dynamic)
+
     # B2: add_dotcalls keeps the dynamic properties
     @test add_dotcalls(A, (:bf,)) == [(:bf, :bf)]
     @test y.bf() == 2
     @test y.dyn() == 99
     @test propertynames(y) == (:data, :sx, :cf, :bf, :dyn)
+    @test !isdefined(AddLater, :__add_dynamic)
 end

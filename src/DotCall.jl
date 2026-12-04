@@ -205,7 +205,7 @@ function _emit_getproperty_code(
                 fieldnames(typeof(t))
         end
 
-        import DotCall: __add_dynamic
+        # `DotCall` is not escaped, so it is resolved in this module, not the caller's.
         function DotCall.__add_dynamic(::Type{TTT}, f::Symbol, val) where {TTT <: $_escaped_Type}
             return DYNAMIC_PROPERTIES[f] = val # TODO: probably want to prohibit clobbering
         end

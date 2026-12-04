@@ -116,7 +116,8 @@ Benchmarks (`DOTCALL_BENCH=true`) are not included in these runs.
 - [x] **B2** `add_dotcalls` erases properties added with `__add_dynamic`
       (`_un_dotcall` deletes the method; a new empty `Dict` is created). Fix: new private property
       `__dotcall_dynamic__` (the `Dict`); `add_dotcalls` passes it to the regenerated code, which reuses it.
-- [ ] **B3** The generated code runs `import DotCall: __add_dynamic` in the user's module (leaks a name; not needed).
+- [x] **B3** The generated code runs `import DotCall: __add_dynamic` in the user's module (leaks a name; not needed:
+      the unescaped `DotCall` in the macro output resolves in DotCall itself).
 
 ---
 
