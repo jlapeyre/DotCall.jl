@@ -146,7 +146,8 @@ Agreed 2026-12-04. In this order:
       a name added dynamically may be replaced. Also an error (each was silently ineffective before) for a field
       name, and for a type with a custom `getproperty` (which never looks in the Dict).
 - [ ] **X8** Documenter.jl site with doctests.
-- [ ] **X1** Just before release: try the full CI matrix; register even if only Ubuntu passes.
+- [x] **X1** Keep Julia 1.7; CI on Ubuntu only. Workflows reviewed: TagBot and CompatHelper get explicit
+      `permissions`; CompatHelper also checks `test/` (the package itself has no dependencies).
 
 ---
 
@@ -156,8 +157,8 @@ Agreed 2026-12-04. In this order:
       With setup-julia v3, macOS jobs need `arch: aarch64` (or must be dropped for versions without Apple Silicon builds).
       Seen in 0.2.1 CI: Windows x86 Julia 1.10 fails at setup ("Could not find i686/1.10.14 binaries"); macOS x64 jobs
       are sometimes cancelled after waiting 15 min for a runner.
-      For now CI runs only on Ubuntu (x64, x86). Just before 1.0.0, try the full matrix (Windows, macOS) once; if GitHub
-      hangs or fails on those, register anyway. The Ubuntu jobs must pass.
+      Decided 2026-12-04: keep Julia 1.7 as the minimum. CI runs only on Ubuntu (x64, x86); Windows and macOS are
+      dropped (they can be added back later).
 - **X2** Store type metadata in an internal `_dotcall_meta(T)` function instead of methods of
       `getproperty`/`propertynames` on `Type{<:T}`. Probably causes fewer invalidations (measure
       first); removes `obj.__module__` etc. on instances.
