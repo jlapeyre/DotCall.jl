@@ -25,6 +25,8 @@ Keep error-message construction out of the generated methods (call a `@noinline`
 - Bump the version only for a change a user could detect (behavior, API, supported Julia versions).
   A purely internal change (refactor, tests, CI) is not released by itself.
 - Leave untracked files alone (e.g. in `examples/`): they are the user's, not part of the package, and need no fixes.
+- Choosing which exception to throw is left to Claude's judgment (e.g. `ArgumentError` for a bad argument
+  value, the package's own exceptions for DotCall-specific conditions); say which in the commit message.
 - Keep changes in a patch release behavior-preserving. Anything that changes behavior
   goes to the next minor release, or to the Decisions list in `PLAN.md`.
 
