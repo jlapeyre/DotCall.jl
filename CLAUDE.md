@@ -18,19 +18,30 @@ Keep error-message construction out of the generated methods (call a `@noinline`
 - Bug workflow (details in `PLAN.md`): first commit a test in `test/known_bugs_tests.jl`
   that pins the current wrong behavior and has `@test_broken` for the desired
   behavior; then fix in a separate commit, changing `@test_broken` to `@test`.
-- Confirm a bug by running it, not only by reading the code.
+- Confirm a bug by running it, not only by reading the code. More generally, the generated code is
+  subtle (macro hygiene: which module a name resolves in; world age after `add_dotcalls`; `UnionAll` vs
+  `DataType`; what Base does without DotCall). Check a claim about its behavior by running code, on
+  more than one Julia version when it may differ, before stating it or writing it into `PLAN.md`.
+- Bump the version only for a change a user could detect (behavior, API, supported Julia versions).
+  A purely internal change (refactor, tests, CI) is not released by itself.
 - Leave untracked files alone (e.g. in `examples/`): they are the user's, not part of the package, and need no fixes.
 - Keep changes in a patch release behavior-preserving. Anything that changes behavior
   goes to the next minor release, or to the Decisions list in `PLAN.md`.
 
 ## Git workflow
 
-- Work on a local branch (e.g. `release-0.2.1`), not on `main`. Don't push unless asked.
+- Work on a local branch, not on `main`. Don't push unless asked. One branch per theme: a group of
+  related commits (e.g. `fix-b1-b3` for bug fixes, `docs-readme` for documentation), named for that theme.
+- Merge a branch into `main` with `git merge --no-ff <branch>`, so the merge commit has two parents and the
+  history can be read either way: `git log --first-parent main` shows one entry per branch,
+  `git log main` shows every commit. The merge message says what the branch did (item IDs included).
+  Then delete the branch label (`git branch -d <branch>`); the commits stay reachable through the merge.
 - Make small commits as checkpoints. To correct an earlier commit on the branch, use
   `git commit --fixup=<sha>`. Before merging, fold the fixups in with
   `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash main`.
 - Keep the "pin the bug" and "fix the bug" commits separate; don't squash them together.
-- Before merging into `main`, run the full suite on every supported Julia version.
+- Before merging into `main`, run the full suite on every supported Julia version, in parallel
+  (one background process and log file per version; the machine has plenty of memory).
 - Merging, pushing `main`, and registering are done when the user asks. CI runs on pushes to
   `main`; problems on Windows or macOS get fixed afterwards.
 
