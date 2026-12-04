@@ -267,7 +267,8 @@ Enable zero-overhead `obj.f(args...)` calls for a set of functions on instances 
 - Properties: each entry is `f` or `name = func`. `name` becomes the property.
   If `func` is not a `Function`, it is returned as a value (not called). E.g. `@dotcallify MyStruct (y = 3,)`.
   Callable objects that are not `Function`s must be wrapped in a function to be called.
-- Keywords, before or after the tuple:
+- Keywords, before or after the tuple; or, in the form with parentheses, after `;`:
+  `@dotcallify(T, (f, g); callmethod = cm)`.
   - `callmethod`: if given, `obj.f(args...)` becomes `callmethod(obj, f, args...)`.
   - `getproperty`: function called as `getproperty(obj, name)` for names that are not
     registered properties. The default uses `getfield`, with a further lookup for
@@ -320,6 +321,14 @@ With `callmethod`, every call goes through one function:
 ```
 """
 macro dotcallify(T, args...)
+    # `@dotcallify(T, (f,); callmethod = g)`: Julia passes the part after `;` first,
+    # as `Expr(:parameters, ...)`. Move it to the end, as `callmethod = g` (X3).
+    if _is_head(T, :parameters)
+        isempty(args) && return _syntax_error("@dotcallify: no type given")
+        kws = T.args
+        T = first(args)
+        args = (Base.tail(args)..., map(_keyword_to_assignment, kws)...)
+    end
     code = _prep_dotcallify(T, args...)
     # `T` is checked when the generated code runs, not here: at macro expansion `T` may
     # not exist yet, e.g. `struct T ... end` and `@dotcallify T ...` in one `begin` block,
@@ -327,6 +336,13 @@ macro dotcallify(T, args...)
     # so it is resolved in this module.
     return Expr(:block, :(DotCall._check_dotcallify($(esc(T)), $(QuoteNode(T)))), code)
 end
+
+# `callmethod = g` after `;` arrives as `Expr(:kw, :callmethod, :g)`; `; callmethod` means `callmethod = callmethod`.
+# Anything else is passed on, and reported by `_parse_dotcall_args`.
+_keyword_to_assignment(ex) =
+    _is_head(ex, :kw) ? Expr(:(=), ex.args...) :
+    _is_symbol(ex) ? Expr(:(=), ex, ex) :
+    ex
 
 # Throw if `T` (written as `T_expr`) can't be dotcallified. Called first by the code `@dotcallify` generates.
 function _check_dotcallify(T, T_expr)

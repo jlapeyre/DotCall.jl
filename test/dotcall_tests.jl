@@ -295,3 +295,43 @@ end # module X7Mod
         @dotcallify NotDefinedAnywhere (f,)
     end
 end
+
+# X3: keywords after `;` in the form with parentheses.
+module X3Mod
+using DotCall: @dotcallify
+struct A
+    x::Int
+end
+struct B
+    x::Int
+end
+struct C
+    x::Int
+end
+cm(o, f, args...) = (:cm, f(o, args...))
+callmethod(o, f, args...) = (:callmethod, f(o, args...))
+gp(o, s::Symbol) = s === :double ? 2 * getfield(o, :x) : getfield(o, s)
+f(o) = o.x
+@dotcallify(A, (f,); callmethod = cm)
+@dotcallify(B, (f,); callmethod, getproperty = gp)   # `; callmethod` means `callmethod = callmethod`
+@dotcallify(C; callmethod = cm)
+end # module X3Mod
+
+@testset "X3: keywords after ;" begin
+    @test X3Mod.A(1).f() == (:cm, 1)
+    @test X3Mod.B(2).f() == (:callmethod, 2)
+    @test X3Mod.B(2).double == 4
+    @test is_dotcallified(X3Mod.C)
+    for (code, msg) in [
+            (:(@dotcallify(NotDotcallified, (f,); foo = 1)), "@dotcallify: Invalid keyword foo"),
+            (:(@dotcallify(; callmethod = cm)), "@dotcallify: no type given"),
+        ]
+        err = try
+            eval(code)
+            nothing
+        catch e
+            e
+        end
+        @test err isa DotCallSyntaxException && err.msg == msg
+    end
+end
