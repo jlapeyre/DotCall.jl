@@ -196,15 +196,44 @@ function _emit_getproperty_code(
             $getfieldcode
         end
 
+        # Found before the `propertynames` method below is defined (X5).
+        const ORIGINAL_PROPERTYNAMES = DotCall._original_propertynames($_escaped_Type)
+
         @inline function Base.propertynames(a::TTT, private::Bool = false) where {TTT <: $_escaped_Type}
-            fields = parentmodule($_escaped_Type) === @__MODULE__() ? fieldnames($_escaped_Type) : ()
-            return (fields..., keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...)
+            return (
+                DotCall._call_original_propertynames(ORIGINAL_PROPERTYNAMES, a, private)...,
+                keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...,
+            )
         end
 
         function DotCall.__add_dynamic(::Type{TTT}, f::Symbol, val) where {TTT <: $_escaped_Type}
             return DYNAMIC_PROPERTIES[f] = val # TODO: probably want to prohibit clobbering
         end
     end
+end
+
+# `propertynames(obj)` of a dotcallified type starts from what `propertynames` returned
+# before `@dotcallify` (X5): the fields of a plain struct, `()` for an `Array` on Julia >= 1.12
+# (issue #9), or the type's own method. `_original_propertynames(T)`, called before DotCall's
+# method is defined, returns the argument types with which to `invoke` the original methods:
+# `(types1, types2)`, for `propertynames(x)` and `propertynames(x, private)`.
+# - `types2` is `nothing` when the 2-argument method is Base's generic one, which calls
+#   `propertynames(x)` and so would call DotCall's method again; `types1` is used instead.
+# - `types1` is `nothing` when the original method has exactly the signature of DotCall's
+#   method, which replaces it; Base's default, `fieldnames`, is used instead.
+function _original_propertynames(::Type{T}) where {T}
+    t1 = Base.tuple_type_tail(which(propertynames, (T,)).sig)
+    m2 = which(propertynames, (T, Bool))
+    generic2 = m2.sig == Tuple{typeof(propertynames), Any, Bool}
+    t2 = generic2 || Base.tuple_type_tail(m2.sig) == Tuple{T, Bool} ? nothing : Base.tuple_type_tail(m2.sig)
+    return (t1 == Tuple{T} ? nothing : t1, t2)
+end
+
+@inline function _call_original_propertynames(orig, a, private::Bool)
+    (types1, types2) = orig
+    types2 === nothing || return invoke(propertynames, types2, a, private)
+    types1 === nothing && return fieldnames(typeof(a))
+    return invoke(propertynames, types1, a)
 end
 
 # call getfield, or a  user-supplied function

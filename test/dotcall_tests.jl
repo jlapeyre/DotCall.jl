@@ -211,3 +211,64 @@ end # module AddLater
     @test propertynames(y) == (:data, :sx, :cf, :bf, :dyn)
     @test !isdefined(AddLater, :__add_dynamic)
 end
+
+module X5Def
+abstract type Hiding end
+Base.propertynames(::Hiding) = (:visible,)
+Base.propertynames(::Hiding, private::Bool) = private ? (:visible, :hidden) : (:visible,)
+struct H <: Hiding
+    visible::Int
+    hidden::Int
+end
+abstract type Hiding1 end
+Base.propertynames(::Hiding1) = (:visible,)   # 1-argument method only
+struct H1 <: Hiding1
+    visible::Int
+    hidden::Int
+end
+struct S
+    a::Int
+    b::Int
+end
+struct E   # its own propertynames is replaced by @dotcallify's
+    e::Int
+end
+Base.propertynames(::E) = (:custom,)
+end # module X5Def
+
+module X5Other
+using DotCall: @dotcallify
+import ..X5Def
+f(s) = 1
+g(s) = 2
+@dotcallify X5Def.S (f,)
+@dotcallify X5Def.H (f,)
+@dotcallify X5Def.H1 (f,)
+end # module X5Other
+
+# Julia warns that DotCall's method replaces `propertynames(::E)`; that is expected here.
+# (Julia 1.12 prints the warning anyway.)
+redirect_stderr(devnull) do
+    @eval X5Other @dotcallify X5Def.E (f,)
+end
+
+@testset "X5: propertynames starts from the original propertynames" begin
+    s = X5Def.S(1, 2)
+    @test propertynames(s) == (:a, :b, :f)
+    @test propertynames(s, true) == (:a, :b, :f)
+    @test add_dotcalls(X5Def.S, (:g,)) == [(:g, :g)]
+    @test propertynames(s) == (:a, :b, :f, :g)
+    h = X5Def.H(1, 2)
+    @test propertynames(h) == (:visible, :f)
+    @test propertynames(h, true) == (:visible, :hidden, :f)
+    h1 = X5Def.H1(1, 2)
+    @test propertynames(h1) == (:visible, :f)
+    @test propertynames(h1, true) == (:visible, :f)
+    # `propertynames(::E)` has the same signature as DotCall's method. Julia >= 1.10 replaces it
+    # (DotCall then starts from `fieldnames`); Julia 1.7 calls the two methods ambiguous.
+    if VERSION >= v"1.10"
+        @test propertynames(X5Def.E(1)) == (:e, :f)
+    else
+        @test_throws MethodError propertynames(X5Def.E(1))
+    end
+end
