@@ -122,7 +122,8 @@ mygetproperty(t::T, s::Symbol) = s === :double ? 2 * getfield(t, :x) : getfield(
 ## API reference
 
 - Macros and functions
-  - `@dotcallify T [callmethod=cm] [getproperty=gp] (f1, f2, name = func)`
+  - `@dotcallify T [callmethod=cm] [getproperty=gp] (f1, f2, name = func)`,
+    or with parentheses: `@dotcallify(T, (f1, f2); callmethod=cm, getproperty=gp)`
   - `add_dotcalls(::Type{T}, dotcalllist)`: register more properties.
   - `is_dotcallified(::Type{T}) -> Bool`
   - `dotcall_properties(::Type{T}) -> NamedTuple`
