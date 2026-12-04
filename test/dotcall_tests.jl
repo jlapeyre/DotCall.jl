@@ -198,7 +198,7 @@ end # module AddLater
     @test dotcall_properties(A) == (sx = AddLater.sx, cf = AddLater.cf)
     @test propertynames(y) == (:data, :sx, :cf)
 
-    DotCall.__add_dynamic(A, :dyn, a -> 99)
+    add_dynamic!(A, :dyn, a -> 99)
     @test A(0).dyn() == 99
     @test propertynames(y) == (:data, :sx, :cf, :dyn)
 
@@ -334,4 +334,43 @@ end # module X3Mod
         end
         @test err isa DotCallSyntaxException && err.msg == msg
     end
+end
+
+# X4: `add_dynamic!` (was the internal `__add_dynamic`)
+module X4Mod
+using DotCall: @dotcallify
+struct A
+    x::Int
+end
+struct B
+    x::Int
+end
+struct Never
+    x::Int
+end
+gp(b, s::Symbol) = getfield(b, s)
+f(a) = 1
+@dotcallify A (f,)
+@dotcallify B getproperty=gp (f,)
+end # module X4Mod
+
+@testset "X4: add_dynamic!" begin
+    A = X4Mod.A
+    a = A(5)
+    @test add_dynamic!(A, :plus, (a, y) -> a.x + y) isa Function
+    @test a.plus(1) == 6                  # usable at once, in the same function
+    @test add_dynamic!(A, :val, 3) == 3
+    @test a.val == 3
+    add_dynamic!(A, :val, 4)              # a dynamic name may be replaced
+    @test a.val == 4
+    pn = propertynames(a)   # dynamic names are in a Dict: no fixed order
+    @test pn[1:2] == (:x, :f) && Set(pn[3:end]) == Set([:plus, :val]) && length(pn) == 4
+    @test_throws ArgumentError add_dynamic!(A, :f, 0)      # registered with @dotcallify
+    @test_throws ArgumentError add_dynamic!(A, :x, 0)      # a field
+    @test_throws ArgumentError add_dynamic!(X4Mod.B, :y, 0) # custom getproperty
+    @test_throws NotDotCallifiedException add_dynamic!(X4Mod.Never, :y, 0)
+    @test a.f() == 1 && a.x == 5
+    # The old internal name still works, with a deprecation warning.
+    @test (@test_deprecated DotCall.__add_dynamic(A, :old, 7)) == 7
+    @test a.old == 7
 end

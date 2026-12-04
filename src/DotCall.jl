@@ -4,12 +4,11 @@
 - `@dotcallify T (f, g, alias = otherf)` makes `obj.f(args...)` call `f(obj, args...)`.
   With `callmethod=cm`, it calls `cm(obj, f, args...)` instead.
 - `add_dotcalls(T, ...)` adds properties later; `dotcall_properties(T)` lists them.
+- `add_dynamic!(T, name, val)` adds a property at run time, without new methods.
 - `is_dotcallified(T)` and `whichmodule(T)` inspect a type.
 - `@dotcallify` defines `Base.getproperty` and `Base.propertynames` methods for instances of `T`.
 """
 module DotCall
-
-function __add_dynamic end
 
 # `_dotcall_meta(T)`: DotCall's data about a dotcallified type `T`, as a `NamedTuple`;
 # `nothing` if `T` is not dotcallified. `@dotcallify` adds a method for `T`.
@@ -17,7 +16,7 @@ function __add_dynamic end
 # `Base.getproperty` for a type object invalidated ~6600 compiled methods (X2).
 _dotcall_meta(::Type) = nothing
 
-export @dotcallify, add_dotcalls, is_dotcallified,
+export @dotcallify, add_dotcalls, add_dynamic!, is_dotcallified,
     dotcall_properties, whichmodule,
     DotCallSyntaxException,
     NotDotCallifiedException,
@@ -87,7 +86,7 @@ function _parse_dotcall_properties(prop_func_tuple)
     return (escaped_named_tup_pairs, unesc_named_tup_pairs)
 end
 
-# `dynamic_properties`: code for the `Dict` of properties added with `__add_dynamic`.
+# `dynamic_properties`: code for the `Dict` of properties added with `add_dynamic!`.
 # `add_dotcalls` passes the existing `Dict` itself, so those properties are kept (B2).
 function _dotcallify(
         _Type; functup = :(()), callmethod = nothing, _getproperty = :getfield,
@@ -155,8 +154,8 @@ Return the code `@dotcallify` generates for a type, apart from `FuncMap`:
   `(args...) -> callmethod(obj, func, args...)`; any other entry is returned as is.
   With a constant property name all of this is resolved at compile time.
 - `propertynames` for instances.
-- Methods of `DotCall._dotcall_meta`, DotCall's data about the type, and of
-  `DotCall.__add_dynamic`, for adding properties at run time.
+- A method of `DotCall._dotcall_meta`: DotCall's data about the type, including the
+  `Dict` of properties added at run time with `add_dynamic!`.
 """
 function _emit_getproperty_code(
         _escaped_Type,  # Type to dotcallify
@@ -204,10 +203,6 @@ function _emit_getproperty_code(
                 DotCall._call_original_propertynames(ORIGINAL_PROPERTYNAMES, a, private)...,
                 keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...,
             )
-        end
-
-        function DotCall.__add_dynamic(::Type{TTT}, f::Symbol, val) where {TTT <: $_escaped_Type}
-            return DYNAMIC_PROPERTIES[f] = val # TODO: probably want to prohibit clobbering
         end
     end
 end
@@ -465,6 +460,50 @@ function add_dotcalls(::Type{DottedT}, dotcalllist) where {DottedT}
     return toadd
 end
 
+"""
+    add_dynamic!(::Type{T}, name::Symbol, val) -> val
+
+Add the property `name` to the dotcallified type `T` at run time.
+As with `@dotcallify`, if `val` is a `Function`, `obj.name(args...)` calls
+`val(obj, args...)` (or goes through `callmethod`); otherwise `obj.name` returns `val`.
+
+Unlike [`add_dotcalls`](@ref), this defines no new methods, so the property can be used
+immediately, even later in the same function. But it is looked up in a `Dict` when the
+code runs: it is slower, and the compiler can't infer its result.
+
+Calling it again with the same `name` replaces the value. It throws an `ArgumentError` if `name`
+is registered with `@dotcallify` or `add_dotcalls`, or is a field of `T`, or if `T` was
+dotcallified with a custom `getproperty` (which is not given dynamic properties).
+
+# Examples
+```julia-repl
+julia> add_dynamic!(MyA, :twice, a -> 2 * a.data);
+
+julia> MyA(3).twice()
+6
+```
+"""
+function add_dynamic!(::Type{T}, name::Symbol, val) where {T}
+    meta = _dotcall_meta(T)
+    meta === nothing && throw(NotDotCallifiedException(T))
+    meta.getproperty === :getfield || throw(
+        ArgumentError(
+            string(
+                "add_dynamic!: ", T, " was dotcallified with getproperty=", meta.getproperty,
+                ", which does not look up dynamic properties"
+            )
+        )
+    )
+    name in keys(meta.properties) &&
+        throw(ArgumentError(string("add_dynamic!: ", name, " is registered with @dotcallify or add_dotcalls")))
+    name in fieldnames(T) && throw(ArgumentError(string("add_dynamic!: ", name, " is a field of ", T)))
+    meta.dynamic[name] = val
+    return val
+end
+
+# Old internal name, used before `add_dynamic!` was public.
+@deprecate __add_dynamic(T, name, val) add_dynamic!(T, name, val) false
+
 # Delete the methods `@dotcallify` defined for `DottedT`, so they can be defined again
 # without a warning about overwriting. Delete only methods defined in `mod` (where
 # `@dotcallify` ran), never a fallback that `which` might find instead, e.g. Base's.
@@ -474,7 +513,6 @@ function _un_dotcall(::Type{DottedT}, mod::Module) where {DottedT}
             (Base.propertynames, (DottedT,)),
             (Base.propertynames, (DottedT, Bool)),
             (_dotcall_meta, (Type{DottedT},)),
-            (__add_dynamic, (Type{DottedT}, Symbol, Any)),
         )
         hasmethod(f, argtypes) || continue
         m = which(f, argtypes)
