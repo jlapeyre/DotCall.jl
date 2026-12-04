@@ -121,8 +121,10 @@ Benchmarks (`DOTCALL_BENCH=true`) are not included in these runs.
 
 ### Release
 - [x] **R4** Full suite passes on julia-1.7, 1.10, 1.11, 1.12, 1.13 (run in parallel, after B3). Bump version to 0.3.0.
-- [ ] **R5** Merge `release-0.3.0` into `main` (`--no-ff`), push `main` (CI runs), fix any CI failures.
-- [ ] **R6** Register 0.3.0. Release notes: B1, B2, B3; new private property `__dotcall_dynamic__`
+- [x] **R5** Merge `release-0.3.0` into `main` (`--no-ff`), push `main` (CI runs), fix any CI failures.
+      Pushes didn't start CI at first (GitHub Actions incident, 2026-12-04); ran it by hand (`gh workflow run CI.yml`,
+      added `workflow_dispatch`). All jobs passed on `71ea20b`.
+- [ ] **R6** Register 0.3.0. Requested on `71ea20b`: General PR #178917. Then check TagBot tags v0.3.0 and makes the release. Release notes: B1, B2, B3; new private property `__dotcall_dynamic__`
       (shown by `propertynames(x, true)`).
 
 ---
