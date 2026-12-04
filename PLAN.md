@@ -99,9 +99,12 @@ Benchmarks (`DOTCALL_BENCH=true`) are not included in these runs.
 
 ### Release
 - [x] **R1** Run the tests on julia-1.7, 1.10, 1.11, 1.12, 1.13 (done after P8; all pass). Bump version to 0.2.1.
-- [ ] **R2** Fold fixup commits, merge `release-0.2.1` into `main`, push `main` (CI runs), fix any CI failures.
-- [ ] **R3** Register 0.2.1 (TagBot tags). Release notes: everything since 0.2.0, including the
+- [x] **R2** Fold fixup commits, merge `release-0.2.1` into `main`, push `main` (CI runs), fix any CI failures.
+- [x] **R3** Register 0.2.1 (TagBot tags). Release notes: everything since 0.2.0, including the
       rename `dotcallified_properties` → `dotcall_properties` (old name deprecated).
+      Done 2026-12-03: General PR #178841 merged; tags v0.2.0 and v0.2.1 pushed by hand; GitHub release v0.2.1 created.
+      TagBot could not push tags (read-only workflow token); fixed by setting repo Settings > Actions > Workflow
+      permissions to "Read and write". (Alternative: a `permissions:` block in `TagBot.yml`.)
 
 ---
 
@@ -119,6 +122,8 @@ Benchmarks (`DOTCALL_BENCH=true`) are not included in these runs.
 
 - **X1** Minimum Julia: keep 1.7 or raise to 1.10 (LTS)? CI matrix: drop Windows x86?
       With setup-julia v3, macOS jobs need `arch: aarch64` (or must be dropped for versions without Apple Silicon builds).
+      Seen in 0.2.1 CI: Windows x86 Julia 1.10 fails at setup ("Could not find i686/1.10.14 binaries"); macOS x64 jobs
+      are sometimes cancelled after waiting 15 min for a runner.
 - **X2** Store type metadata in an internal `_dotcall_meta(T)` function instead of methods of
       `getproperty`/`propertynames` on `Type{<:T}`. Probably causes fewer invalidations (measure
       first); removes `obj.__module__` etc. on instances.
