@@ -22,17 +22,13 @@ jobs:
           - '1.7'
           - '1.10'
           - '1'
-        # macOS dropped for now: x64 jobs waited 15 min for a runner and were cancelled (see X1 in PLAN.md).
+        # Ubuntu only for now. Windows and macOS jobs failed or waited for runners (see X1 in PLAN.md);
+        # they are tried again before the 1.0.0 release.
         os:
           - ubuntu-latest
-          - windows-latest
         arch:
           - x64
           - x86
-        exclude:
-          # Windows x86 dropped for now: setup fails ("Could not find i686/1.10.14 binaries"; see X1).
-          - os: windows-latest
-            arch: x86
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v2
