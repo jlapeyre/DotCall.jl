@@ -77,18 +77,21 @@ end
 end
 
 @testset "properties" begin
-    # Same as Base: the fields of the type's own type (`UnionAll` or `DataType`).
+    # The type object is untouched by DotCall (X2): same as Base.
     @test propertynames(MyA) == (:var, :body)
-    @test propertynames(MyA, true) == (:var, :body, :__dotcall_list__, :__dotcall_list__expr,
-                                       :__dotcall_callmethod__, :__dotcall_getproperty__, :__dotcall_dynamic__, :__module__)
+    @test propertynames(MyA, true) == propertynames(MyA)
     @test propertynames(MyA{Int}) == fieldnames(DataType)
-    @test propertynames(MyA{Int}, true) == (fieldnames(DataType)..., :__dotcall_list__, :__dotcall_list__expr,
-                                            :__dotcall_callmethod__, :__dotcall_getproperty__, :__dotcall_dynamic__, :__module__)
+    @test MyA.body === MyA{MyA.var}
+    @test which(getproperty, (Type{MyA{Int}}, Symbol)).module === Base
+    @test which(propertynames, (Type{MyA{Int}},)).module === Base
     @test fieldnames(MyA) == (:data,)
     z = MyA(4.1)
     @test propertynames(z) == (:data, :sx, :x, :sin, :sum, :y, :mycos)
-    @test propertynames(z, true) == (:data, :sx, :x, :sin, :sum, :y, :mycos,
-                                  :__dotcall_list__, :__dotcall_list__expr, :__dotcall_callmethod__, :__dotcall_getproperty__, :__dotcall_dynamic__, :__module__)
+    @test propertynames(z, true) == propertynames(z)
+    # DotCall's data is no longer reachable as properties (X2)
+    @test_throws NoPropertyError z.__module__
+    @test_throws NoPropertyError MyA{Int}.__module__
+    @test is_dotcallified(MyA) && is_dotcallified(MyA{Int})
     @test_throws MethodError fieldnames(z)
 end
 
