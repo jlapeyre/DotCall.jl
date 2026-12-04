@@ -158,8 +158,8 @@ a = A(5)
 - Name collisions: a registered property hides a field with the same name (`obj.f` returns
   the property; `getfield(obj, :f)` still returns the field).
 - If an entry is not a function, it is returned as a value and not called.
-- `@dotcallify T ...` must come after the definition of `T`, and not in the same
-  top-level `begin ... end` block.
+- `@dotcallify T ...` must come after the definition of `T` (it may be in the same `begin ... end` block),
+  at top level, not inside a function.
 - `add_dotcalls` defines new methods at run time, so:
   - a property added inside a function can't be called later in that same function
     (Julia's "world age"); call it from top level or with `Base.invokelatest`.

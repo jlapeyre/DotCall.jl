@@ -140,7 +140,7 @@ Agreed 2026-12-04. In this order:
 - [x] **X5** `propertynames(obj)`: start from what `propertynames` returned before DotCall, then add the dot-call names.
       (Replaces the rule from issue #9, "fields only if `@dotcallify` ran in the type's module".) A `propertynames`
       method on exactly `T` is replaced by DotCall's (Julia ≥ 1.10) or ambiguous with it (1.7), as before.
-- [ ] **X7** Allow `struct` and `@dotcallify` in one block: move the checks done at macro expansion into the generated code.
+- [x] **X7** Allow `struct` and `@dotcallify` in one block: move the checks done at macro expansion into the generated code.
 - [ ] **X3** Support `@dotcallify(T, (f,); callmethod=g)`. Now: `syntax: invalid syntax ; (thismodule).callmethod = ...`.
 - [ ] **X4** Public `add_dynamic!` (deprecate `__add_dynamic`). Error for a name registered with `@dotcallify`;
       a name added dynamically may be replaced.
