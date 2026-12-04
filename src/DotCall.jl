@@ -81,7 +81,12 @@ function _parse_dotcall_properties(prop_func_tuple)
     return (escaped_named_tup_pairs, unesc_named_tup_pairs)
 end
 
-function _dotcallify(_Type; functup = :(()), callmethod = nothing, _getproperty = :getfield)
+# `dynamic_properties`: code for the `Dict` of properties added with `__add_dynamic`.
+# `add_dotcalls` passes the existing `Dict` itself, so those properties are kept (B2).
+function _dotcallify(
+        _Type; functup = :(()), callmethod = nothing, _getproperty = :getfield,
+        dynamic_properties = :(Dict{Symbol, Any}())
+    )
     _escaped_Type = esc(_Type)
 
     parse_prop_result = _parse_dotcall_properties(functup)
@@ -129,6 +134,7 @@ function _dotcallify(_Type; functup = :(()), callmethod = nothing, _getproperty 
             _callmethod,
             callmethod,
             getfieldcode,
+            dynamic_properties,
         )
     )
     return func_decl
@@ -153,19 +159,22 @@ function _emit_getproperty_code(
         _callmethod,
         call_method_sym,  # Symbol, Expr (e.g. `Mod.f`), or nothing
         getfieldcode,
+        dynamic_properties,  # code that makes the Dict, or an existing Dict
     )
     return quote
         $call_method_def
-        const DYNAMIC_PROPERTIES = Dict{Symbol, Any}()
+        const DYNAMIC_PROPERTIES = $dynamic_properties
 
         # Expose FuncMap for introspection: T.__dotcall_list__ === FuncMap.
         # Stored raw pairs in __dotcall_list__expr support add_dotcalls regeneration.
         # __dotcall_callmethod__ and __dotcall_getproperty__ record original keywords.
+        # __dotcall_dynamic__ lets add_dotcalls keep the properties added with __add_dynamic.
         const private_prop = (
             __dotcall_list__ = FuncMap,
             __dotcall_list__expr = $(QuoteNode(unesc_pairs)),
             __dotcall_callmethod__ = $(QuoteNode(call_method_sym)),
             __dotcall_getproperty__ = $(QuoteNode(dotcall_getproperty)),
+            __dotcall_dynamic__ = DYNAMIC_PROPERTIES,
             __module__ = @__MODULE__
         )
 
@@ -189,13 +198,14 @@ function _emit_getproperty_code(
             return private ? (pnames..., keys(private_prop)...) : pnames
         end
 
-        @inline function Base.propertynames(::Type{TTT}, private::Bool = false) where {TTT <: $_escaped_Type}
+        @inline function Base.propertynames(t::Type{TTT}, private::Bool = false) where {TTT <: $_escaped_Type}
+            # Same as Base for a type, `fieldnames(typeof(t))`: `t` may be `P` (a `UnionAll`) or `P{Int}` (a `DataType`).
             return private ?
-                (fieldnames(typeof($_escaped_Type))..., keys(private_prop)...) :
-                fieldnames(typeof($_escaped_Type))
+                (fieldnames(typeof(t))..., keys(private_prop)...) :
+                fieldnames(typeof(t))
         end
 
-        import DotCall: __add_dynamic
+        # `DotCall` is not escaped, so it is resolved in this module, not the caller's.
         function DotCall.__add_dynamic(::Type{TTT}, f::Symbol, val) where {TTT <: $_escaped_Type}
             return DYNAMIC_PROPERTIES[f] = val # TODO: probably want to prohibit clobbering
         end
@@ -309,16 +319,19 @@ See also [`dotcall_properties`](@ref).
 """
 is_dotcallified(::Type{T}) where {T} = :__dotcall_list__ in propertynames(T, true)
 
-macro _add_dotcalls(T, args...)
-    code = _prep_dotcallify(T, args...)
-    return code
+# Used by `add_dotcalls`. `dynamic_properties` is the type's existing `Dict` of dynamic properties.
+macro _add_dotcalls(dynamic_properties, T, args...)
+    return _prep_dotcallify(T, args...; dynamic_properties)
 end
 
 # _Type is Symbol or UnionAll, possibly other types as well
-function _prep_dotcallify(_Type, args...)
+function _prep_dotcallify(_Type, args...; dynamic_properties = :(Dict{Symbol, Any}()))
     (success, argd) = _parse_dotcall_args(args)
     success || return argd # Found a syntax error
-    return _dotcallify(_Type; functup = argd[:functup], callmethod = argd[:callmethod], _getproperty = argd[:getproperty])
+    return _dotcallify(
+        _Type; functup = argd[:functup], callmethod = argd[:callmethod],
+        _getproperty = argd[:getproperty], dynamic_properties
+    )
 end
 
 _fail(x) = (false, x)
@@ -397,13 +410,14 @@ function add_dotcalls(::Type{DottedT}, dotcalllist) where {DottedT}
     expreq = ((:($(x[1]) = $(x[2])) for x in expr)...,)
     callmethod = DottedT.__dotcall_callmethod__
     _getproperty = DottedT.__dotcall_getproperty__
+    dynamic_properties = DottedT.__dotcall_dynamic__
     # Delete methods to supress warning on overwriting `Core.eval(...` lines.
     _un_dotcall(DottedT)
 
     Core.eval(DottedT.__module__, :(using DotCall: @_add_dotcalls))
     Core.eval(
         DottedT.__module__,
-        :(@_add_dotcalls $DottedT callmethod = $callmethod getproperty = $_getproperty ($(expreq...),))
+        :(@_add_dotcalls $dynamic_properties $DottedT callmethod = $callmethod getproperty = $_getproperty ($(expreq...),))
     )
     return toadd
 end
