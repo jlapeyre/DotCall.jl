@@ -153,7 +153,7 @@ Agreed 2026-12-04. In this order:
 
 ### Release 1.0.0
 - [x] **R7** Bump version to 1.0.0 (branch `release-1.0.0`).
-- [ ] **R8** After 0.3.0 is merged in General: merge `release-1.0.0` (`--no-ff`), push, CI passes (tests and docs).
+- [x] **R8** After 0.3.0 is merged in General (2026-12-04): merge `release-1.0.0` (`--no-ff`), push, CI passes (tests and docs).
 - [ ] **R9** Register 1.0.0 with the notes below; check TagBot tags v1.0.0 and makes the release.
 - [ ] **R10** (user) GitHub Pages from `gh-pages`; `DOCUMENTER_KEY` deploy key, so tags build the "stable" docs.
       Re-run the docs job for the v1.0.0 tag if the key was added after tagging.
