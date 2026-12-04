@@ -5,11 +5,17 @@
   With `callmethod=cm`, it calls `cm(obj, f, args...)` instead.
 - `add_dotcalls(T, ...)` adds properties later; `dotcall_properties(T)` lists them.
 - `is_dotcallified(T)` and `whichmodule(T)` inspect a type.
-- `@dotcallify` defines `Base.getproperty` and `Base.propertynames` methods specialized on `T`.
+- `@dotcallify` defines `Base.getproperty` and `Base.propertynames` methods for instances of `T`.
 """
 module DotCall
 
 function __add_dynamic end
+
+# `_dotcall_meta(T)`: DotCall's data about a dotcallified type `T`, as a `NamedTuple`;
+# `nothing` if `T` is not dotcallified. `@dotcallify` adds a method for `T`.
+# This is a function of DotCall's own, not `getproperty(::Type{T}, ...)`: a new method of
+# `Base.getproperty` for a type object invalidated ~6600 compiled methods (X2).
+_dotcall_meta(::Type) = nothing
 
 export @dotcallify, add_dotcalls, is_dotcallified,
     dotcall_properties, whichmodule,
@@ -143,13 +149,14 @@ end
 """
 Return the code `@dotcallify` generates for a type, apart from `FuncMap`:
 
-- `getproperty(obj, name)`, which checks in order: DotCall's private properties,
-  `FuncMap`, then `getfieldcode` (fields, dynamic properties, or a user `getproperty`).
+- `getproperty(obj, name)`, which checks `FuncMap`, then `getfieldcode`
+  (fields, dynamic properties, or a user `getproperty`).
   A `Function` entry `func` is returned as the closure
   `(args...) -> callmethod(obj, func, args...)`; any other entry is returned as is.
   With a constant property name all of this is resolved at compile time.
-- `getproperty(T, name)` for the private properties, and `propertynames` for instances and the type.
-- A method of `DotCall.__add_dynamic` for adding properties at run time.
+- `propertynames` for instances.
+- Methods of `DotCall._dotcall_meta`, DotCall's data about the type, and of
+  `DotCall.__add_dynamic`, for adding properties at run time.
 """
 function _emit_getproperty_code(
         _escaped_Type,  # Type to dotcallify
@@ -165,47 +172,35 @@ function _emit_getproperty_code(
         $call_method_def
         const DYNAMIC_PROPERTIES = $dynamic_properties
 
-        # Expose FuncMap for introspection: T.__dotcall_list__ === FuncMap.
-        # Stored raw pairs in __dotcall_list__expr support add_dotcalls regeneration.
-        # __dotcall_callmethod__ and __dotcall_getproperty__ record original keywords.
-        # __dotcall_dynamic__ lets add_dotcalls keep the properties added with __add_dynamic.
-        const private_prop = (
-            __dotcall_list__ = FuncMap,
-            __dotcall_list__expr = $(QuoteNode(unesc_pairs)),
-            __dotcall_callmethod__ = $(QuoteNode(call_method_sym)),
-            __dotcall_getproperty__ = $(QuoteNode(dotcall_getproperty)),
-            __dotcall_dynamic__ = DYNAMIC_PROPERTIES,
-            __module__ = @__MODULE__
-        )
+        # DotCall's data about the type, returned by `DotCall._dotcall_meta(T)`.
+        # `properties` is FuncMap; `properties_expr` (the raw pairs), `callmethod`, `getproperty`
+        # (the keywords) and `dynamic` (the Dict, so it is kept; B2) are used by add_dotcalls.
+        # `DotCall` is not escaped, so it is resolved in this module, not the caller's.
+        function DotCall._dotcall_meta(::Type{TTT}) where {TTT <: $_escaped_Type}
+            return (
+                properties = FuncMap,
+                properties_expr = $(QuoteNode(unesc_pairs)),
+                callmethod = $(QuoteNode(call_method_sym)),
+                getproperty = $(QuoteNode(dotcall_getproperty)),
+                dynamic = DYNAMIC_PROPERTIES,
+                mod = @__MODULE__,
+            )
+        end
 
         @inline function Base.getproperty(a::TTT, f::Symbol) where {TTT <: $_escaped_Type}
             # Check `hasfield` directly: with a constant `f` it folds, so the result type is
             # exact. (A `(success, value)` tuple was not folded on Julia 1.10; see P8.)
-            hasfield(typeof(private_prop), f) && return getfield(private_prop, f)
             addfunc(func::Function) = (args...) -> ($_callmethod)(a, func, args...)
             addfunc(not_a_func) = not_a_func
             hasfield(typeof(FuncMap), f) && return addfunc(getfield(FuncMap, f))
             $getfieldcode
         end
 
-        @inline function Base.getproperty(t::Type{TTT}, f::Symbol) where {TTT <: $_escaped_Type}
-            return hasfield(typeof(private_prop), f) ? getfield(private_prop, f) : getfield(t, f)
-        end
-
         @inline function Base.propertynames(a::TTT, private::Bool = false) where {TTT <: $_escaped_Type}
-            fields = parentmodule($_escaped_Type) === private_prop.__module__ ? fieldnames($_escaped_Type) : ()
-            pnames = (fields..., keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...)
-            return private ? (pnames..., keys(private_prop)...) : pnames
+            fields = parentmodule($_escaped_Type) === @__MODULE__() ? fieldnames($_escaped_Type) : ()
+            return (fields..., keys(FuncMap)..., keys(DYNAMIC_PROPERTIES)...)
         end
 
-        @inline function Base.propertynames(t::Type{TTT}, private::Bool = false) where {TTT <: $_escaped_Type}
-            # Same as Base for a type, `fieldnames(typeof(t))`: `t` may be `P` (a `UnionAll`) or `P{Int}` (a `DataType`).
-            return private ?
-                (fieldnames(typeof(t))..., keys(private_prop)...) :
-                fieldnames(typeof(t))
-        end
-
-        # `DotCall` is not escaped, so it is resolved in this module, not the caller's.
         function DotCall.__add_dynamic(::Type{TTT}, f::Symbol, val) where {TTT <: $_escaped_Type}
             return DYNAMIC_PROPERTIES[f] = val # TODO: probably want to prohibit clobbering
         end
@@ -250,7 +245,7 @@ Enable zero-overhead `obj.f(args...)` calls for a set of functions on instances 
     dynamically added properties.
 - Notes: Must be called after defining `T`, and not in the same top-level `begin` block;
   the functions can be defined later. Defines `Base.getproperty` and `Base.propertynames`
-  methods specialized on `T`. May be called only once per `T`; use [`add_dotcalls`](@ref) to add more.
+  methods for instances of `T`. May be called only once per `T`; use [`add_dotcalls`](@ref) to add more.
 
 In an entry `name = func`, `name` must be a symbol. `func` is not
 required to be a symbol. For example `myf = Base._unexportedf`.
@@ -317,7 +312,7 @@ Return `true` if `@dotcallify` has been applied to `T`.
 
 See also [`dotcall_properties`](@ref).
 """
-is_dotcallified(::Type{T}) where {T} = :__dotcall_list__ in propertynames(T, true)
+is_dotcallified(::Type{T}) where {T} = _dotcall_meta(T) !== nothing
 
 # Used by `add_dotcalls`. `dynamic_properties` is the type's existing `Dict` of dynamic properties.
 macro _add_dotcalls(dynamic_properties, T, args...)
@@ -400,36 +395,45 @@ Tuple{Symbol, Symbol}[]
 ```
 """
 function add_dotcalls(::Type{DottedT}, dotcalllist) where {DottedT}
-    is_dotcallified(DottedT) || throw(NotDotCallifiedException(DottedT))
+    meta = _dotcall_meta(DottedT)
+    meta === nothing && throw(NotDotCallifiedException(DottedT))
     toadd = filter(
-        x -> !in(first(x), keys(DottedT.__dotcall_list__)),
+        x -> !in(first(x), keys(meta.properties)),
         [isa(y, Symbol) ? (y, y) : (y.args...,) for y in dotcalllist]
     )
     isempty(toadd) && return Tuple{Symbol, Symbol}[]
-    expr = (DottedT.__dotcall_list__expr..., toadd...)
+    expr = (meta.properties_expr..., toadd...)
     expreq = ((:($(x[1]) = $(x[2])) for x in expr)...,)
-    callmethod = DottedT.__dotcall_callmethod__
-    _getproperty = DottedT.__dotcall_getproperty__
-    dynamic_properties = DottedT.__dotcall_dynamic__
+    callmethod = meta.callmethod
+    _getproperty = meta.getproperty
+    dynamic_properties = meta.dynamic
     # Delete methods to supress warning on overwriting `Core.eval(...` lines.
-    _un_dotcall(DottedT)
+    _un_dotcall(DottedT, meta.mod)
 
-    Core.eval(DottedT.__module__, :(using DotCall: @_add_dotcalls))
+    Core.eval(meta.mod, :(using DotCall: @_add_dotcalls))
     Core.eval(
-        DottedT.__module__,
+        meta.mod,
         :(@_add_dotcalls $dynamic_properties $DottedT callmethod = $callmethod getproperty = $_getproperty ($(expreq...),))
     )
     return toadd
 end
 
-function _un_dotcall(::Type{DottedT}) where {DottedT}
-    hasmethod(Base.getproperty, (DottedT, Symbol)) && Base.delete_method(which(Base.getproperty, (DottedT, Symbol)))
-    hasmethod(Base.getproperty, (Type{DottedT}, Symbol)) && Base.delete_method(which(Base.getproperty, (Type{DottedT}, Symbol)))
-    hasmethod(Base.propertynames, (DottedT,)) && Base.delete_method(which(Base.propertynames, (DottedT,)))
-    hasmethod(Base.propertynames, (DottedT, Bool)) && Base.delete_method(which(Base.propertynames, (DottedT, Bool)))
-    hasmethod(Base.propertynames, (Type{DottedT},)) && Base.delete_method(which(Base.propertynames, (Type{DottedT},)))
-    hasmethod(Base.propertynames, (Type{DottedT}, Bool)) && Base.delete_method(which(Base.propertynames, (Type{DottedT}, Bool)))
-    return hasmethod(DotCall.__add_dynamic, (Type{DottedT}, Symbol, Any)) && Base.delete_method(which(DotCall.__add_dynamic, (Type{DottedT}, Symbol, Any)))
+# Delete the methods `@dotcallify` defined for `DottedT`, so they can be defined again
+# without a warning about overwriting. Delete only methods defined in `mod` (where
+# `@dotcallify` ran), never a fallback that `which` might find instead, e.g. Base's.
+function _un_dotcall(::Type{DottedT}, mod::Module) where {DottedT}
+    for (f, argtypes) in (
+            (Base.getproperty, (DottedT, Symbol)),
+            (Base.propertynames, (DottedT,)),
+            (Base.propertynames, (DottedT, Bool)),
+            (_dotcall_meta, (Type{DottedT},)),
+            (__add_dynamic, (Type{DottedT}, Symbol, Any)),
+        )
+        hasmethod(f, argtypes) || continue
+        m = which(f, argtypes)
+        m.module === mod && Base.delete_method(m)
+    end
+    return nothing
 end
 
 """
@@ -444,7 +448,7 @@ If, however, the entry is of the form `name = func`, then `obj.name(args...)` di
 """
 function dotcall_properties(::Type{T}) where {T}
     is_dotcallified(T) || throw(NotDotCallifiedException(T))
-    return T.__dotcall_list__
+    return _dotcall_meta(T).properties
 end
 
 @deprecate dotcallified_properties(x) dotcall_properties(x)
@@ -458,7 +462,7 @@ This is stored by DotCall and may differ from where `T` itself was defined.
 """
 function whichmodule(::Type{T}) where {T}
     is_dotcallified(T) || throw(NotDotCallifiedException(T))
-    return T.__module__
+    return _dotcall_meta(T).mod
 end
 
 end # module DotCall

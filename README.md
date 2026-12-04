@@ -154,7 +154,7 @@ a = A(5)
 - Abstract types are not supported. A parametric type such as `MyA` works, and covers
   `MyA{Int}`, `MyA{Float64}`, and so on.
 - You can dotcallify a given type only once; use `add_dotcalls` to add more later.
-- The package defines specialized `Base.getproperty`/`Base.propertynames` methods for your type.
+- The package defines `Base.getproperty`/`Base.propertynames` methods for instances of your type (not for the type itself).
 - Name collisions: a registered property hides a field with the same name (`obj.f` returns
   the property; `getfield(obj, :f)` still returns the field).
 - If an entry is not a function, it is returned as a value and not called.

@@ -131,6 +131,20 @@ Benchmarks (`DOTCALL_BENCH=true`) are not included in these runs.
 
 ## v1.0.0: the decisions below (some change the API or the supported Julia versions)
 
+Agreed 2026-12-04. In this order:
+- [x] **X2** (with **X6**) Type metadata in `DotCall._dotcall_meta(T)`; no more `getproperty`/`propertynames`
+      methods on the type object. One `@dotcallify` invalidated 6703 compiled methods (1.13; 6616 on 1.10),
+      almost all from `getproperty(::Type{<:T}, ::Symbol)`; now 2. Likely cause of issue #8 (REPL hangs).
+      `obj.__module__` etc. are gone; `add_dotcalls` deletes 4 methods instead of 7. (Measured with
+      SnoopCompile `@snoop_invalidations` in a scratch environment; not part of the test suite.)
+- [ ] **X5** `propertynames(obj)`: start from what `propertynames` returned before DotCall, then add the dot-call names.
+- [ ] **X7** Allow `struct` and `@dotcallify` in one block: move the checks done at macro expansion into the generated code.
+- [ ] **X3** Support `@dotcallify(T, (f,); callmethod=g)`. Now: `syntax: invalid syntax ; (thismodule).callmethod = ...`.
+- [ ] **X4** Public `add_dynamic!` (deprecate `__add_dynamic`). Error for a name registered with `@dotcallify`;
+      a name added dynamically may be replaced.
+- [ ] **X8** Documenter.jl site with doctests.
+- [ ] **X1** Just before release: try the full CI matrix; register even if only Ubuntu passes.
+
 ---
 
 ## Decisions (not scheduled)
