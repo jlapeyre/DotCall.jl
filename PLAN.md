@@ -151,9 +151,37 @@ Agreed 2026-12-04. In this order:
 - [x] **X1** Keep Julia 1.7; CI on Ubuntu only. Workflows reviewed: TagBot and CompatHelper get explicit
       `permissions`; CompatHelper also checks `test/` (the package itself has no dependencies).
 
----
+### Release 1.0.0
+- [x] **R7** Bump version to 1.0.0 (branch `release-1.0.0`).
+- [ ] **R8** After 0.3.0 is merged in General: merge `release-1.0.0` (`--no-ff`), push, CI passes (tests and docs).
+- [ ] **R9** Register 1.0.0 with the notes below; check TagBot tags v1.0.0 and makes the release.
+- [ ] **R10** (user) GitHub Pages from `gh-pages`; `DOCUMENTER_KEY` deploy key, so tags build the "stable" docs.
+      Re-run the docs job for the v1.0.0 tag if the key was added after tagging.
 
-## Decisions (not scheduled)
+Draft release notes (AutoMerge needs the word "breaking"):
+
+    ## Breaking changes
+
+    - The private names `obj.__module__`, `obj.__dotcall_list__`, ... (on instances and on the type) are gone.
+      Use `whichmodule(T)` and `dotcall_properties(T)`. `@dotcallify` no longer adds methods for the type
+      object, so `propertynames(T)` and `T.name` etc. are Base's.
+    - `propertynames(obj)` starts from what `propertynames` gave before `@dotcallify`, then adds the
+      dot-call names (fields of a struct dotcallified in another module were missing).
+    - `DotCall.__add_dynamic` is deprecated; use `add_dynamic!`.
+
+    ## New features
+
+    - `add_dynamic!(T, name, val)`: add a property at run time. Errors for names that would have no effect.
+    - `@dotcallify(T, (f, g); callmethod = cm)`: keywords after `;`.
+    - `struct T ... end` and `@dotcallify T ...` may be in one `begin` block.
+    - Documentation site, with doctests.
+
+    ## Performance
+
+    - One `@dotcallify` invalidated about 6700 compiled methods (Julia 1.10, 1.13); now 2.
+      Fixes the REPL pauses after `@dotcallify` (issue #8): the first tab completion, display and dot-call
+      after it took 9.2 s (Julia 1.13) / 2.5 s (1.10) with 0.3.0; now 0.03 s.
+
 
 - **X1** Minimum Julia: keep 1.7 or raise to 1.10 (LTS)? CI matrix: drop Windows x86?
       With setup-julia v3, macOS jobs need `arch: aarch64` (or must be dropped for versions without Apple Silicon builds).
