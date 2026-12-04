@@ -20,4 +20,23 @@ function attempt(f)
     end
 end
 
-# No known bugs are pinned at the moment.
+module X5Def
+struct S
+    a::Int
+    b::Int
+end
+end # module X5Def
+
+module X5Other
+using DotCall: @dotcallify
+import ..X5Def
+f(s) = 1
+@dotcallify X5Def.S (f,)
+end # module X5Other
+
+@testset "X5: propertynames when @dotcallify ran in another module" begin
+    s = X5Def.S(1, 2)
+    @test (s.a, s.b) == (1, 2)
+    @test propertynames(s) == (:f,)            # BUG: fields missing
+    @test_broken propertynames(s) == (:a, :b, :f)
+end
