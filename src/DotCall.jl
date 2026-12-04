@@ -272,7 +272,7 @@ Enable zero-overhead `obj.f(args...)` calls for a set of functions on instances 
   - `getproperty`: function called as `getproperty(obj, name)` for names that are not
     registered properties. The default uses `getfield`, with a further lookup for
     dynamically added properties.
-- Notes: Must be called after defining `T`, and not in the same top-level `begin` block;
+- Notes: Must be called after defining `T` (it may be in the same `begin` block);
   the functions can be defined later. Defines `Base.getproperty` and `Base.propertynames`
   methods for instances of `T`. May be called only once per `T`; use [`add_dotcalls`](@ref) to add more.
 
@@ -320,18 +320,20 @@ With `callmethod`, every call goes through one function:
 ```
 """
 macro dotcallify(T, args...)
-    _T = Core.eval(__module__, T)
-    _T isa Type || return _syntax_error("@dotcallify: ", T, " is not a type")
-    isabstracttype(_T) && return :(
-        throw(
-            DotCallSyntaxException(
-                string("@dotcallify: cannot dotcallify abstract type ", $_T)
-            )
-        )
-    )
-    is_dotcallified(_T) &&
-        return :(throw(AlreadyDotCallifiedException($_T)))
-    return _prep_dotcallify(T, args...)  # Generate and return code
+    code = _prep_dotcallify(T, args...)
+    # `T` is checked when the generated code runs, not here: at macro expansion `T` may
+    # not exist yet, e.g. `struct T ... end` and `@dotcallify T ...` in one `begin` block,
+    # which is expanded as a whole before it runs (X7). `DotCall` is not escaped,
+    # so it is resolved in this module.
+    return Expr(:block, :(DotCall._check_dotcallify($(esc(T)), $(QuoteNode(T)))), code)
+end
+
+# Throw if `T` (written as `T_expr`) can't be dotcallified. Called first by the code `@dotcallify` generates.
+function _check_dotcallify(T, T_expr)
+    T isa Type || throw(DotCallSyntaxException(string("@dotcallify: ", T_expr, " is not a type")))
+    isabstracttype(T) && throw(DotCallSyntaxException(string("@dotcallify: cannot dotcallify abstract type ", T)))
+    is_dotcallified(T) && throw(AlreadyDotCallifiedException(T))
+    return nothing
 end
 
 """

@@ -72,8 +72,9 @@ end
     @test w.f(3) == MyCs.f(w, 3)
     @test w.data == 10
 
-    @test_throws DotCall.DotCallSyntaxException DotCall.@dotcallify AbstractVector (map = (v, f) -> map(f, v),)
-    @test_throws ArgumentError @dotcallify Int (f, g, 1, 2)
+    # `@eval`: the code `@dotcallify` generates must run at top level.
+    @test_throws DotCall.DotCallSyntaxException @eval DotCall.@dotcallify AbstractVector (map = (v, f) -> map(f, v),)
+    @test_throws ArgumentError @eval @dotcallify Int (f, g, 1, 2)
 end
 
 @testset "properties" begin
@@ -105,10 +106,10 @@ end
     @test length(props) == 6
 
     @test_throws DotCall.NotDotCallifiedException dotcall_properties(Int)
-    @test_throws DotCall.AlreadyDotCallifiedException @dotcallify MyA (sx, x)
+    @test_throws DotCall.AlreadyDotCallifiedException @eval @dotcallify MyA (sx, x)
     @test whichmodule(MyA) == MyAs
     @test_throws DotCall.NotDotCallifiedException whichmodule(Float64)
-    @test_throws DotCall.DotCallSyntaxException @dotcallify Int 3
+    @test_throws DotCall.DotCallSyntaxException @eval @dotcallify Int 3
 end
 
 @testset "missing property (P1)" begin
@@ -270,5 +271,27 @@ end
         @test propertynames(X5Def.E(1)) == (:e, :f)
     else
         @test_throws MethodError propertynames(X5Def.E(1))
+    end
+end
+
+# X7: `struct` and `@dotcallify` in one block. At top level the whole block is
+# macro-expanded before it runs, so `@dotcallify` can't look `T` up at expansion.
+module X7Mod
+using DotCall: @dotcallify
+begin
+    struct OneBlock
+        x::Int
+    end
+    @dotcallify OneBlock (f,)
+    f(o::OneBlock) = o.x + 1
+end
+end # module X7Mod
+
+@testset "X7: struct and @dotcallify in one block" begin
+    @test X7Mod.OneBlock(1).f() == 2
+    @test is_dotcallified(X7Mod.OneBlock)
+    @test_throws UndefVarError @eval module X7Undefined
+        using DotCall: @dotcallify
+        @dotcallify NotDefinedAnywhere (f,)
     end
 end
